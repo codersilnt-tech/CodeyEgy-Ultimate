@@ -575,7 +575,7 @@ def osint_lookup(kind: str, value: str):
         raise ValueError("Unsupported OSINT type")
 
     result = {
-        "project": "CodyEgy", "version": "4.1.0", "type": kind, "query": value,
+        "project": "CodyEgy", "version": "4.2.0", "type": kind, "query": value,
         "public_platform_catalog_count": len(PUBLIC_OSINT_PLATFORMS),
         "created_utc": utc_now(),
         "sources": [{**src, "status": "not_checked", "coverage_note": "Search link only; no automated account verification."}
