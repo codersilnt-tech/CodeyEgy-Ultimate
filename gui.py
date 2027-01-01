@@ -81,7 +81,7 @@ class CodyEgyWindow(QMainWindow):
         for txt in ("◈  Website assessment", "◎  Public OSINT", "▤  Reports"):
             lab = QLabel(txt); lab.setStyleSheet("padding:10px 4px;color:#b9cce0;font-weight:600;"); sv.addWidget(lab)
         sv.addStretch()
-        note = QLabel("PASSIVE ASSESSMENT\nNo exploitation or credential testing."); note.setObjectName("Subtle"); note.setWordWrap(True); sv.addWidget(note)
+        note = QLabel("BOUNDED AUTHORIZED REVIEW\n25 TCP ports • HTTP/TLS • SSH banner\nNo exploitation or credential testing."); note.setObjectName("Subtle"); note.setWordWrap(True); sv.addWidget(note)
         outer.addWidget(sidebar)
 
         main = QVBoxLayout(); main.setSpacing(12); outer.addLayout(main, 1)
@@ -99,11 +99,11 @@ class CodyEgyWindow(QMainWindow):
 
     def build_scan_tab(self):
         tab = QWidget(); lay = QVBoxLayout(tab); lay.setContentsMargins(16,16,16,16); lay.setSpacing(12)
-        lay.addWidget(QLabel("Website security assessment", objectName="Section"))
-        lay.addWidget(QLabel("Passive HTTP, security-header and TLS configuration review. This is not an exploit-based penetration test."))
+        lay.addWidget(QLabel("Authorized network surface assessment", objectName="Section"))
+        lay.addWidget(QLabel("DNS/IPs, passive subdomain candidates, 25 common TCP ports, HTTP headers/cookies, TLS and SSH banner review. No exploitation or authenticated testing."))
         self.url = QLineEdit(); self.url.setPlaceholderText("https://your-authorized-domain.example"); lay.addWidget(self.url)
         self.auth = QCheckBox("I own this website or have explicit written authorization to assess it."); lay.addWidget(self.auth)
-        row = QHBoxLayout(); self.scan_btn = QPushButton("Run passive assessment"); self.scan_btn.clicked.connect(self.run_scan); row.addWidget(self.scan_btn)
+        row = QHBoxLayout(); self.scan_btn = QPushButton("Run authorized assessment"); self.scan_btn.clicked.connect(self.run_scan); row.addWidget(self.scan_btn)
         self.scan_clear = QPushButton("Clear results"); self.scan_clear.setObjectName("Secondary"); self.scan_clear.clicked.connect(lambda: self.scan_output.clear()); row.addWidget(self.scan_clear); row.addStretch(); lay.addLayout(row)
         self.scan_output = QTextEdit(); self.scan_output.setReadOnly(True); self.scan_output.setPlaceholderText("Assessment results will appear here..."); lay.addWidget(self.scan_output, 1)
         self.tabs.addTab(tab, "Website assessment")
@@ -153,12 +153,47 @@ class CodyEgyWindow(QMainWindow):
         data = assess_website(url, authorized=True); path = save_report(data, str(REPORT_DIR)); return data, path
 
     def show_scan(self, result):
-        data, path = result; lines = [f"Target: {data['target']}", f"Assessment: {data['assessment_type']}", f"Report: {path}", "", "FINDINGS — ordered by severity"]
+        data, path = result
+        summary = data.get("summary", {})
+        evidence = data.get("evidence", {})
+        lines = [
+            "CODYEGY AUTHORIZED SURFACE ASSESSMENT",
+            f"Target: {data.get('scope', {}).get('active_target', data['target'])}",
+            f"Report: {path}",
+            f"Resolved IPs: {', '.join(summary.get('resolved_ips', [])) or 'None'}",
+            f"Passive subdomain candidates: {summary.get('subdomain_candidates', 0)}",
+            f"Candidate names: {', '.join(evidence.get('subdomains', [])[:80]) or 'None'}",
+            f"HTTP status: {evidence.get('http', {}).get('status', 'Not available')}",
+            f"Server header: {evidence.get('http', {}).get('server_header', 'Not disclosed')}",
+            "",
+            "OPEN TCP PORTS / SERVICES",
+        ]
+        for port in evidence.get("port_scan", []):
+            if port.get("state") == "open":
+                lines.append(f"{port['port']}/tcp  OPEN  {port['service']}  {port.get('banner') or ''}")
+        if not summary.get("open_tcp_ports"):
+            lines.append("No open ports in the bounded common-port profile.")
+        lines += ["", "TLS REVIEW"]
+        for port, tls in evidence.get("tls", {}).items():
+            lines.append(f"{port}: {tls.get('protocol', 'unverified')} | {tls.get('cipher', '-')} | {tls.get('days_remaining', '-')} days to expiry")
+        ssh = evidence.get("ssh", {})
+        if ssh:
+            lines += ["", "SSH REVIEW", f"Reachable: {ssh.get('reachable')}", f"Banner: {ssh.get('banner') or 'Not disclosed'}"]
+        lines += ["", f"SEVERITY COUNTS: {summary.get('severity_counts', {})}", "", "FINDINGS — highest severity first"]
         for i, item in enumerate(data.get("findings", []), 1):
-            lines += [f"{i}. [{item['severity']}] {item['title']}", f"   {item['description']}", f"   Recommendation: {item['recommendation']}", ""]
-        if not data.get("findings"): lines.append("No findings from the checks performed.")
+            lines += [
+                f"{i}. [{item['severity']}] {item['title']}",
+                f"   {item['description']}",
+                f"   Recommendation: {item['recommendation']}",
+            ]
+            if item.get("evidence"):
+                lines.append("   Evidence: " + json.dumps(item["evidence"], ensure_ascii=False))
+            lines.append("")
+        if not data.get("findings"):
+            lines.append("No findings from the checks performed.")
         lines += ["LIMITATIONS"] + ["• " + x for x in data.get("limitations", [])]
-        self.scan_output.setPlainText("\n".join(lines)); self.refresh_reports()
+        self.scan_output.setPlainText("\n".join(lines))
+        self.refresh_reports()
 
     def run_osint(self):
         try: kind = self.kind.currentText(); value = self.query.text().strip()
