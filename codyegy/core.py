@@ -58,140 +58,397 @@ def redact_url(raw: str) -> str:
 def request_headers(url: str, timeout: int = 10):
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "CodyEgy/4.0 (authorized passive assessment)", "Accept": "*/*"},
+        headers={"User-Agent": "CodyEgy/4.1 (authorized passive assessment)", "Accept": "*/*"},
         method="GET",
     )
     context = ssl.create_default_context()
     with urllib.request.urlopen(req, timeout=timeout, context=context) as response:
         return response.status, response.geturl(), dict(response.headers.items())
 
+COMMON_PORTS = {
+    21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP",
+    110: "POP3", 143: "IMAP", 443: "HTTPS", 445: "SMB",
+    465: "SMTPS", 587: "SMTP submission", 993: "IMAPS",
+    995: "POP3S", 1433: "Microsoft SQL Server", 1521: "Oracle DB",
+    3306: "MySQL", 3389: "RDP", 5432: "PostgreSQL",
+    5900: "VNC", 6379: "Redis", 8080: "HTTP alternate",
+    8443: "HTTPS alternate", 9200: "Elasticsearch", 27017: "MongoDB",
+}
+SENSITIVE_PORTS = {21, 23, 445, 1433, 1521, 3306, 3389, 5432, 5900, 6379, 9200, 27017}
+
+
+def _finding(title, severity, category, description, recommendation, evidence=None):
+    return {
+        "title": title, "severity": severity, "type": category,
+        "description": description, "recommendation": recommendation,
+        "evidence": evidence or {},
+    }
+
+
+def _resolve_host(host):
+    infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    return sorted({item[4][0] for item in infos})
+
+
+def _discover_ct_subdomains(host, limit=80):
+    """Passive Certificate Transparency lookup; names are candidates, not ownership proof."""
+    try:
+        query = urllib.parse.quote("%." + host, safe="")
+        req = urllib.request.Request(
+            "https://crt.sh/?q=" + query + "&output=json",
+            headers={"User-Agent": "CodyEgy/4.1 (authorized passive asset inventory)"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as response:
+            rows = json.loads(response.read(2_000_000).decode("utf-8", "replace"))
+        names = set()
+        for row in rows:
+            for name in str(row.get("name_value", "")).splitlines():
+                name = name.strip().lower().lstrip("*.")
+                if name == host or name.endswith("." + host):
+                    names.add(name)
+        return sorted(names)[:limit], None
+    except Exception as exc:
+        return [], str(exc)
+
+
+def _probe_ports(host, ports=None, timeout=0.45):
+    """Bounded TCP connect checks against a fixed common-port set; no payloads or exploits."""
+    results = []
+    for port in (ports or COMMON_PORTS):
+        state = "closed"
+        banner = None
+        try:
+            with socket.create_connection((host, port), timeout=timeout) as sock:
+                state = "open"
+                if port == 22:
+                    sock.settimeout(0.35)
+                    try:
+                        raw = sock.recv(256)
+                        banner = raw.decode("ascii", "replace").strip()[:180]
+                    except OSError:
+                        pass
+        except (OSError, TimeoutError):
+            pass
+        results.append({
+            "port": port, "service": COMMON_PORTS.get(port, "unknown"),
+            "state": state, "banner": banner,
+        })
+    return results
+
+
+def _inspect_tls(host, port, timeout=5):
+    context = ssl.create_default_context()
+    with socket.create_connection((host, port), timeout=timeout) as raw:
+        with context.wrap_socket(raw, server_hostname=host) as conn:
+            cert = conn.getpeercert()
+            expiry = dt.datetime.strptime(
+                cert["notAfter"], "%b %d %H:%M:%S %Y %Z"
+            ).replace(tzinfo=dt.timezone.utc)
+            days = (expiry - dt.datetime.now(dt.timezone.utc)).days
+            return {
+                "verified": True, "protocol": conn.version(),
+                "cipher": conn.cipher()[0] if conn.cipher() else None,
+                "expires_utc": expiry.isoformat(), "days_remaining": days,
+                "subject_alt_names": [
+                    value for kind, value in cert.get("subjectAltName", [])
+                    if kind == "DNS"
+                ][:50],
+            }
+
+
 def assess_website(raw_url: str, authorized: bool = False):
+    """Bounded, non-exploitative surface review for explicitly authorized targets."""
     if not authorized:
-        raise PermissionError("Confirm that you own the target or have written authorization.")
+        raise PermissionError("Confirm ownership or written authorization before scanning.")
     url = normalize_url(raw_url)
     parsed = urllib.parse.urlsplit(url)
     host = parsed.hostname
     findings = []
-    evidence = {"dns": {}, "http_status": None, "final_url": None, "tls": None}
+    evidence = {
+        "dns": {}, "http": {}, "tls": {}, "ssh": {},
+        "port_scan": [], "subdomains": [],
+    }
 
     try:
-        infos = socket.getaddrinfo(host, None)
-        evidence["dns"]["addresses"] = sorted({x[4][0] for x in infos})
+        addresses = _resolve_host(host)
     except OSError as exc:
         raise RuntimeError(f"DNS resolution failed: {exc}") from exc
+    evidence["dns"] = {"hostname": host, "addresses": addresses}
 
+    subdomains, ct_error = _discover_ct_subdomains(host)
+    evidence["subdomains"] = subdomains
+    evidence["subdomain_source"] = "crt.sh Certificate Transparency (passive)"
+    if ct_error:
+        evidence["subdomain_lookup_note"] = ct_error
+    if subdomains:
+        findings.append(_finding(
+            "Certificate Transparency names discovered", "INFO", "asset_inventory",
+            f"Found {len(subdomains)} certificate names associated with the supplied domain. "
+            "They are passive candidates and are not assumed to be live or in scope.",
+            "Verify ownership and scope before testing any discovered hostname.",
+            {"sample": subdomains[:20]},
+        ))
+
+    # Only the supplied hostname is actively probed. No discovered subdomain is scanned.
+    ports = _probe_ports(host)
+    evidence["port_scan"] = ports
+    open_ports = [item for item in ports if item["state"] == "open"]
+    for item in open_ports:
+        port = item["port"]
+        severity = "MEDIUM" if port in SENSITIVE_PORTS else "INFO"
+        findings.append(_finding(
+            f"Open TCP port {port} ({item['service']})", severity, "exposed_service",
+            "A TCP connection was accepted on this common service port. An open port is not "
+            "by itself proof of a vulnerability.",
+            "Confirm that this service is required, restrict source networks, and harden its configuration.",
+            {"port": port, "service": item["service"], "banner": item.get("banner")},
+        ))
+        if port == 22:
+            banner = item.get("banner")
+            evidence["ssh"] = {"port": 22, "reachable": True, "banner": banner}
+            if banner and re.search(r"OpenSSH[_-]([0-6]\.|7\.[0-3])", banner, re.I):
+                findings.append(_finding(
+                    "SSH banner indicates an old OpenSSH release", "MEDIUM", "ssh_version_observation",
+                    "The unauthenticated SSH identification banner resembles an old OpenSSH version. "
+                    "Banner matching is indicative only and can be customized.",
+                    "Verify the installed package version on the server and apply vendor security updates.",
+                    {"banner": banner},
+                ))
+    if not open_ports:
+        evidence["port_scan_note"] = "No open ports found in the bounded common-port list; this is not a full TCP/UDP scan."
+
+    # Review HTTP response and security headers on the requested URL.
     try:
         status, final_url, headers = request_headers(url)
-        evidence["http_status"] = status
-        evidence["final_url"] = redact_url(final_url)
+        evidence["http"] = {
+            "status": status, "final_url": redact_url(final_url),
+            "headers": {k: v for k, v in headers.items()
+                        if k.lower() in {h.lower() for h in SECURITY_HEADERS}
+                        or k.lower() in {"server", "content-type", "location"}},
+        }
         lower_headers = {k.lower(): v for k, v in headers.items()}
-
-        if urllib.parse.urlsplit(final_url).scheme != "https":
-            findings.append({
-                "title": "HTTPS not used after request",
-                "severity": "HIGH",
-                "type": "configuration_observation",
-                "description": "The final response URL is not HTTPS.",
-                "recommendation": "Configure HTTPS and redirect HTTP requests to HTTPS."
-            })
-
+        if urllib.parse.urlsplit(final_url).scheme.lower() != "https":
+            findings.append(_finding(
+                "HTTPS not used after request", "HIGH", "http_configuration",
+                "The final response URL is not HTTPS.",
+                "Configure HTTPS and redirect HTTP requests to HTTPS.",
+            ))
         for header, (severity, meaning) in SECURITY_HEADERS.items():
             if header.lower() not in lower_headers:
-                findings.append({
-                    "title": f"Missing {header}",
-                    "severity": severity,
-                    "type": "missing_header",
-                    "description": f"{meaning} The response did not include this header.",
-                    "recommendation": f"Review and configure {header} where appropriate."
-                })
-
-        set_cookie = [v for k, v in headers.items() if k.lower() == "set-cookie"]
-        for cookie in set_cookie:
-            name = cookie.split("=", 1)[0].strip() or "unnamed"
+                findings.append(_finding(
+                    f"Missing {header}", severity, "http_security_header",
+                    f"{meaning} The response did not include this header.",
+                    f"Review and configure {header} where appropriate.",
+                ))
+        for cookie in [v for k, v in headers.items() if k.lower() == "set-cookie"]:
+            cookie_name = cookie.split("=", 1)[0].strip() or "unnamed"
             low = cookie.lower()
             for attr, severity in (("secure", "MEDIUM"), ("httponly", "MEDIUM"), ("samesite", "LOW")):
                 if not re.search(r"(?:^|;)\s*" + attr + r"(?:=|;|$)", low):
-                    findings.append({
-                        "title": f"Cookie attribute not observed: {attr}",
-                        "severity": severity,
-                        "type": "cookie_configuration",
-                        "description": f"Cookie '{name}' does not visibly include the {attr} attribute.",
-                        "recommendation": f"Review whether the {attr} attribute should be set for this cookie."
-                    })
-
-        evidence["server_header_present"] = "server" in lower_headers
+                    findings.append(_finding(
+                        f"Cookie attribute not observed: {attr}", severity, "cookie_configuration",
+                        f"Cookie '{cookie_name}' does not visibly include {attr}.",
+                        f"Review whether the {attr} attribute should be set for this cookie.",
+                    ))
+        server = lower_headers.get("server", "")
+        if server:
+            evidence["http"]["server_header"] = server[:160]
+            findings.append(_finding(
+                "HTTP Server header discloses software metadata", "LOW", "information_disclosure",
+                "The response exposes a Server header that may reveal implementation details.",
+                "Consider minimizing version disclosure while retaining operational diagnostics.",
+                {"server": server[:160]},
+            ))
     except urllib.error.HTTPError as exc:
-        evidence["http_status"] = exc.code
-        findings.append({
-            "title": "HTTP error response",
-            "severity": "INFO",
-            "type": "observation",
-            "description": f"The server returned HTTP {exc.code}.",
-            "recommendation": "Review the response manually; an HTTP error is not automatically a vulnerability."
-        })
+        evidence["http"] = {"status": exc.code, "error": "HTTP error response"}
+        findings.append(_finding(
+            "HTTP error response", "INFO", "observation",
+            f"The server returned HTTP {exc.code}; this is not automatically a vulnerability.",
+            "Review the response manually.",
+        ))
     except Exception as exc:
-        findings.append({
-            "title": "HTTP assessment could not complete",
-            "severity": "INFO",
-            "type": "assessment_limit",
-            "description": str(exc),
-            "recommendation": "Check reachability and review the target using an approved testing process."
-        })
+        evidence["http"] = {"error": str(exc)}
+        findings.append(_finding(
+            "HTTP assessment could not complete", "INFO", "assessment_limit",
+            str(exc), "Check reachability and review the target using an approved process.",
+        ))
 
+    # TLS review on the URL port and common HTTPS alternate port, only when TCP is open.
+    open_set = {item["port"] for item in open_ports}
+    tls_ports = set()
     if parsed.scheme == "https":
+        tls_ports.add(parsed.port or 443)
+    tls_ports.update(open_set.intersection({443, 8443}))
+    for tls_port in sorted(tls_ports):
         try:
-            context = ssl.create_default_context()
-            with socket.create_connection((host, parsed.port or 443), timeout=8) as sock:
-                with context.wrap_socket(sock, server_hostname=host) as tls_sock:
-                    cert = tls_sock.getpeercert()
-                    expiry = dt.datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z").replace(tzinfo=dt.timezone.utc)
-                    days = (expiry - dt.datetime.now(dt.timezone.utc)).days
-                    evidence["tls"] = {"verified": True, "expires_utc": expiry.isoformat(), "days_remaining": days}
-                    if days < 0:
-                        findings.append({
-                            "title": "TLS certificate expired",
-                            "severity": "HIGH",
-                            "type": "tls_configuration",
-                            "description": "The certificate is expired.",
-                            "recommendation": "Renew and correctly deploy the certificate."
-                        })
-                    elif days <= 30:
-                        findings.append({
-                            "title": "TLS certificate expires soon",
-                            "severity": "MEDIUM",
-                            "type": "tls_configuration",
-                            "description": f"The certificate expires in {days} days.",
-                            "recommendation": "Renew the certificate before expiration."
-                        })
+            tls_data = _inspect_tls(host, tls_port)
+            evidence["tls"][str(tls_port)] = tls_data
+            if tls_data["days_remaining"] < 0:
+                findings.append(_finding(
+                    "TLS certificate expired", "HIGH", "tls_configuration",
+                    f"Certificate on port {tls_port} is expired.",
+                    "Renew and correctly deploy the certificate.",
+                    {"port": tls_port, "days_remaining": tls_data["days_remaining"]},
+                ))
+            elif tls_data["days_remaining"] <= 30:
+                findings.append(_finding(
+                    "TLS certificate expires soon", "MEDIUM", "tls_configuration",
+                    f"Certificate on port {tls_port} expires in {tls_data['days_remaining']} days.",
+                    "Renew the certificate before expiration.",
+                    {"port": tls_port, "days_remaining": tls_data["days_remaining"]},
+                ))
+            if tls_data["protocol"] in ("TLSv1", "TLSv1.1"):
+                findings.append(_finding(
+                    "Legacy TLS protocol negotiated", "HIGH", "tls_configuration",
+                    f"Server negotiated {tls_data['protocol']} on port {tls_port}.",
+                    "Disable TLS 1.0/1.1 and require TLS 1.2 or later.",
+                    {"port": tls_port, "protocol": tls_data["protocol"]},
+                ))
         except Exception as exc:
-            evidence["tls"] = {"verified": False, "error": str(exc)}
-            findings.append({
-                "title": "TLS verification failed",
-                "severity": "HIGH",
-                "type": "tls_configuration",
-                "description": str(exc),
-                "recommendation": "Investigate certificate validity, hostname matching, and TLS configuration."
-            })
+            evidence["tls"][str(tls_port)] = {"verified": False, "error": str(exc)}
+            if tls_port == (parsed.port or 443) and parsed.scheme == "https":
+                findings.append(_finding(
+                    "TLS verification failed", "HIGH", "tls_configuration",
+                    str(exc), "Investigate certificate validity and hostname matching.",
+                    {"port": tls_port},
+                ))
 
-    findings.sort(key=lambda x: SEVERITY_ORDER.get(x["severity"], 0), reverse=True)
+    findings.sort(key=lambda item: SEVERITY_ORDER.get(item["severity"], 0), reverse=True)
+    counts = {level: sum(1 for item in findings if item["severity"] == level)
+              for level in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")}
     return {
-        "project": "CodyEgy",
-        "version": "4.0.0",
-        "scan_time_utc": utc_now(),
-        "target": redact_url(url),
-        "assessment_type": "passive_http_tls_configuration_review",
-        "findings": findings,
-        "evidence": evidence,
+        "project": "CodyEgy", "version": "4.1.0",
+        "scan_time_utc": utc_now(), "target": redact_url(url),
+        "assessment_type": "authorized_bounded_surface_and_configuration_assessment",
+        "scope": {
+            "active_target": host, "port_profile": "25 common TCP ports",
+            "subdomain_discovery": "passive Certificate Transparency only",
+            "authorization_confirmed": True,
+        },
+        "summary": {
+            "resolved_ips": addresses, "subdomain_candidates": len(subdomains),
+            "open_tcp_ports": [item["port"] for item in open_ports],
+            "findings_total": len(findings), "severity_counts": counts,
+        },
+        "findings": findings, "evidence": evidence,
         "limitations": [
-            "This is a limited configuration review, not a penetration test.",
-            "Missing headers are observations and are not automatically exploitable vulnerabilities.",
-            "No exploitation, credential testing, brute force, crawling, or data extraction is performed.",
-            "CVSS is not assigned because these observations do not establish a validated vulnerability."
-        ]
+            "This is a bounded defensive surface review, not a full penetration test.",
+            "Only 25 common TCP ports are checked; UDP, full-range scans and service exploitation are not performed.",
+            "Only the explicitly supplied hostname is actively probed. Certificate Transparency names are passive candidates.",
+            "SSH review is limited to TCP reachability and an unauthenticated identification banner; no login or brute force is attempted.",
+            "No exploit payloads, credential attacks, authenticated tests, crawling, or data extraction are performed.",
+            "A port, banner, missing header, or version string is not proof of an exploitable vulnerability.",
+            "CVSS scores are not fabricated; findings are severity-ranked observations with evidence and remediation.",
+            "Use a dedicated, authorized penetration-testing engagement for authenticated validation and exploitability assessment.",
+        ],
     }
 
 def _search_url(base: str, query: str) -> str:
     return base.format(q=urllib.parse.quote(query, safe=""))
+
+
+PUBLIC_OSINT_PLATFORMS = [
+    ("Facebook", "facebook.com"),
+    ("Instagram", "instagram.com"),
+    ("TikTok", "tiktok.com"),
+    ("Snapchat", "snapchat.com"),
+    ("YouTube", "youtube.com"),
+    ("X", "x.com"),
+    ("LinkedIn", "linkedin.com"),
+    ("Reddit", "reddit.com"),
+    ("GitHub", "github.com"),
+    ("GitLab", "gitlab.com"),
+    ("Pinterest", "pinterest.com"),
+    ("Tumblr", "tumblr.com"),
+    ("Medium", "medium.com"),
+    ("Substack", "substack.com"),
+    ("Twitch", "twitch.tv"),
+    ("Kick", "kick.com"),
+    ("Discord", "discord.com"),
+    ("Telegram", "t.me"),
+    ("Mastodon", "mastodon.social"),
+    ("Threads", "threads.net"),
+    ("Bluesky", "bsky.app"),
+    ("Quora", "quora.com"),
+    ("Stack Overflow", "stackoverflow.com"),
+    ("Hacker News", "news.ycombinator.com"),
+    ("Product Hunt", "producthunt.com"),
+    ("Behance", "behance.net"),
+    ("Dribbble", "dribbble.com"),
+    ("DeviantArt", "deviantart.com"),
+    ("ArtStation", "artstation.com"),
+    ("Flickr", "flickr.com"),
+    ("Vimeo", "vimeo.com"),
+    ("Dailymotion", "dailymotion.com"),
+    ("SoundCloud", "soundcloud.com"),
+    ("Spotify", "open.spotify.com"),
+    ("Bandcamp", "bandcamp.com"),
+    ("Last.fm", "last.fm"),
+    ("Mixcloud", "mixcloud.com"),
+    ("Goodreads", "goodreads.com"),
+    ("Letterboxd", "letterboxd.com"),
+    ("IMDb", "imdb.com"),
+    ("Steam", "steamcommunity.com"),
+    ("Xbox", "xbox.com"),
+    ("PlayStation", "playstation.com"),
+    ("Roblox", "roblox.com"),
+    ("Minecraft", "minecraft.net"),
+    ("Itch.io", "itch.io"),
+    ("Keybase", "keybase.io"),
+    ("ORCID", "orcid.org"),
+    ("ResearchGate", "researchgate.net"),
+    ("Academia", "academia.edu"),
+    ("Google Groups", "groups.google.com"),
+    ("Google Sites", "sites.google.com"),
+    ("About.me", "about.me"),
+    ("Gravatar", "gravatar.com"),
+    ("Linktree", "linktr.ee"),
+    ("Beacons", "beacons.ai"),
+    ("Carrd", "carrd.co"),
+    ("Wattpad", "wattpad.com"),
+    ("Archive.org", "archive.org"),
+    ("Pastebin", "pastebin.com"),
+    ("Gist", "gist.github.com"),
+    ("CodePen", "codepen.io"),
+    ("Replit", "replit.com"),
+    ("Glitch", "glitch.com"),
+    ("npm", "npmjs.com"),
+    ("PyPI", "pypi.org"),
+    ("Docker Hub", "hub.docker.com"),
+    ("Hugging Face", "huggingface.co"),
+    ("Kaggle", "kaggle.com"),
+    ("Tableau Public", "public.tableau.com"),
+    ("Foursquare", "foursquare.com"),
+    ("Yelp", "yelp.com"),
+    ("Tripadvisor", "tripadvisor.com"),
+    ("Etsy", "etsy.com"),
+    ("eBay", "ebay.com"),
+    ("Amazon", "amazon.com"),
+    ("Mercari", "mercari.com"),
+    ("Poshmark", "poshmark.com"),
+    ("Depop", "depop.com"),
+    ("Vinted", "vinted.com"),
+    ("Strava", "strava.com"),
+    ("Komoot", "komoot.com"),
+    ("AllTrails", "alltrails.com"),
+    ("MyFitnessPal", "myfitnesspal.com"),
+    ("Duolingo", "duolingo.com"),
+    ("Khan Academy", "khanacademy.org"),
+    ("Coursera", "coursera.org"),
+    ("Udemy", "udemy.com"),
+    ("edX", "edx.org"),
+    ("Prezi", "prezi.com"),
+    ("Slideshare", "slideshare.net"),
+    ("Scribd", "scribd.com"),
+    ("Issuu", "issuu.com"),
+    ("Research Square", "researchsquare.com"),
+    ("Zenodo", "zenodo.org"),
+    ("Figshare", "figshare.com"),
+    ("OSF", "osf.io"),
+    ("OpenStreetMap", "openstreetmap.org"),
+    ("Buy Me a Coffee", "buymeacoffee.com"),
+    ("Patreon", "patreon.com"),
+]
 
 
 def _public_sources(kind: str, value: str):
@@ -220,6 +477,15 @@ def _public_sources(kind: str, value: str):
         sources.append({"name": "Firefox Monitor (manual check)", "url": "https://monitor.mozilla.org/"})
     elif kind == "phone":
         sources.append({"name": "Country/number metadata (format only)", "url": "https://www.google.com/search?q=" + urllib.parse.quote('phone number country code ' + value)})
+    # Broad public-web index coverage: these are search leads, never verified account matches.
+    for platform_name, domain in PUBLIC_OSINT_PLATFORMS:
+        query = f"site:{domain} {quoted}"
+        sources.append({
+            "name": platform_name,
+            "url": _search_url("https://www.google.com/search?q={q}", query),
+            "status": "not_checked",
+            "coverage_note": "Public search-engine query only; profile or identity not verified.",
+        })
     return sources
 
 
@@ -230,7 +496,7 @@ def _github_username_check(username: str):
         endpoint,
         headers={
             "Accept": "application/vnd.github+json",
-            "User-Agent": "CodyEgy-OSINT/4.0 (public profile existence check)",
+            "User-Agent": "CodyEgy-OSINT/4.1 (public profile existence check)",
         },
     )
     try:
@@ -264,7 +530,7 @@ def _hibp_email_check(email: str):
     endpoint = "https://haveibeenpwned.com/api/v3/breachedaccount/" + urllib.parse.quote(email, safe="") + "?truncateResponse=false"
     req = urllib.request.Request(endpoint, headers={
         "hibp-api-key": api_key,
-        "user-agent": "CodyEgy-OSINT/4.0 (user-initiated email exposure lookup)",
+        "user-agent": "CodyEgy-OSINT/4.1 (user-initiated email exposure lookup)",
     })
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
@@ -302,13 +568,15 @@ def osint_lookup(kind: str, value: str):
         raise ValueError("Unsupported OSINT type")
 
     result = {
-        "project": "CodyEgy", "version": "4.0.0", "type": kind, "query": value,
+        "project": "CodyEgy", "version": "4.1.0", "type": kind, "query": value,
+        "public_platform_catalog_count": len(PUBLIC_OSINT_PLATFORMS),
         "created_utc": utc_now(),
         "sources": [{**src, "status": "not_checked", "coverage_note": "Search link only; no automated account verification."}
                     for src in _public_sources(kind, value)],
         "provider_checks": [],
         "limitations": [
-            "Search engines and platform links are supplied; this is not a complete crawl of every platform.",
+            "100 public-platform search queries are supplied; these are search leads, not 100 direct API integrations or a complete crawl.",
+            "The search term is sent to the selected public search engine when a link is opened.",
             "A search result or profile URL does not prove that an account belongs to the queried person.",
             "Private accounts, authentication barriers, credentials, and non-public data are not accessed.",
             "Deep-web and dark-web coverage is not comprehensive. Only explicitly configured, lawful threat-intelligence providers can be queried.",

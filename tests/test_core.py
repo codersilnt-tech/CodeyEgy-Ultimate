@@ -19,15 +19,54 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             assess_website("https://example.org", authorized=False)
 
+    @patch("codyegy.core._probe_ports", return_value=[])
+    @patch("codyegy.core._discover_ct_subdomains", return_value=(["www.example.org"], None))
     @patch("codyegy.core.request_headers", return_value=(200, "http://example.org/", {"Server": "test"}))
     @patch("codyegy.core.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("203.0.113.10", 0))])
-    def test_passive_assessment_reports_missing_security_headers(self, _dns, _request):
+    def test_passive_assessment_reports_missing_security_headers(self, _dns, _request, _ct, _ports):
         result = assess_website("http://example.org", authorized=True)
         titles = {finding["title"] for finding in result["findings"]}
-        self.assertEqual(result["assessment_type"], "passive_http_tls_configuration_review")
+        self.assertEqual(result["assessment_type"], "authorized_bounded_surface_and_configuration_assessment")
         self.assertIn("HTTPS not used after request", titles)
         self.assertIn("Missing Content-Security-Policy", titles)
-        self.assertEqual(result["evidence"]["http_status"], 200)
+        self.assertEqual(result["evidence"]["http"]["status"], 200)
+
+    @patch("codyegy.core._probe_ports", return_value=[
+        {"port": 22, "service": "SSH", "state": "open", "banner": "SSH-2.0-OpenSSH_9.6"},
+        {"port": 3306, "service": "MySQL", "state": "open", "banner": None},
+    ])
+    @patch("codyegy.core._discover_ct_subdomains", return_value=(["www.example.org"], None))
+    @patch("codyegy.core.request_headers", return_value=(200, "https://example.org/", {"Strict-Transport-Security": "max-age=31536000"}))
+    @patch("codyegy.core._inspect_tls", return_value={
+        "verified": True, "protocol": "TLSv1.3", "cipher": "TLS_AES_128_GCM_SHA256",
+        "expires_utc": "2030-01-01T00:00:00+00:00", "days_remaining": 1000,
+        "subject_alt_names": ["example.org"],
+    })
+    @patch("codyegy.core.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("203.0.113.10", 0))])
+    def test_surface_report_includes_ports_domains_ips_ssh_tls_and_severity(
+        self, _dns, _tls, _request, _ct, _ports
+    ):
+        result = assess_website("https://example.org", authorized=True)
+        self.assertEqual(result["summary"]["resolved_ips"], ["203.0.113.10"])
+        self.assertEqual(result["summary"]["open_tcp_ports"], [22, 3306])
+        self.assertEqual(result["evidence"]["subdomains"], ["www.example.org"])
+        self.assertEqual(result["evidence"]["ssh"]["banner"], "SSH-2.0-OpenSSH_9.6")
+        self.assertIn("443", result["evidence"]["tls"])
+        self.assertEqual(result["findings"][0]["severity"], "MEDIUM")
+        self.assertEqual(result["findings"][0]["title"], "Open TCP port 3306 (MySQL)")
+
+    @patch("codyegy.core._github_username_check", return_value={"provider": "GitHub", "status": "mocked"})
+    def test_username_sources_include_100_public_platform_queries(self, _github):
+        result = osint_lookup("username", "example_user")
+        platform_names = {
+            "Facebook", "Instagram", "TikTok", "Snapchat", "YouTube",
+            "X", "LinkedIn", "Reddit", "GitHub", "Telegram",
+        }
+        names = {source["name"] for source in result["sources"]}
+        self.assertTrue(platform_names.issubset(names))
+        self.assertEqual(result["public_platform_catalog_count"], 100)
+        self.assertGreaterEqual(len(result["sources"]), 100)
+        self.assertTrue(all(source["status"] == "not_checked" for source in result["sources"]))
 
     def test_normalize_url_adds_https(self):
         self.assertEqual(normalize_url("example.org"), "https://example.org/")
