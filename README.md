@@ -14,7 +14,8 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 
 ## Current capabilities
 
-- Safe HTTP reconnaissance: technology-header hints, linked JavaScript URL inventory, public robots/sitemap/security.txt metadata, status-only checks for common exposed-file paths (without sensitive body retrieval), and a synthetic-origin CORS preflight observation.\n- Authorized bounded surface assessment: DNS/IP inventory, passive Certificate Transparency subdomain candidates, 25 common TCP port checks, HTTP headers/cookies, TLS certificate/protocol review, and SSH reachability/banner review.
+- Safe HTTP reconnaissance: technology-header hints, linked JavaScript URL inventory, public robots/sitemap/security.txt metadata, status-only checks for common exposed-file paths (without sensitive body retrieval), and a synthetic-origin CORS preflight observation.
+- Authorized bounded surface assessment: DNS/IP inventory, passive Certificate Transparency subdomain candidates, 25 common TCP port checks, HTTP headers/cookies, TLS certificate/protocol review, and SSH reachability/banner review.
 - Findings ordered by severity, with evidence and remediation guidance. Missing headers are observations, not automatically exploitable vulnerabilities.
 - Public-source OSINT search coverage across a curated catalog of 100 platforms, including Facebook, Instagram, TikTok, Snapchat, YouTube, X, LinkedIn, Reddit, GitHub and others. These are public search queries, not 100 direct API integrations.
 - Live GitHub public-profile existence check for usernames through the official API; other platform entries remain clearly labeled search leads unless a provider integration is configured.
