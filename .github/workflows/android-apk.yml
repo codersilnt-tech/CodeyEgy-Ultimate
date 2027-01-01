@@ -44,16 +44,18 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build debug APK
         working-directory: mobile
-        # Android's bionic libc does not expose getgrent/setgrent/endgrent.
-        # CPython 3.12's configure check only tests getgrgid, so disable the
-        # optional grp extension explicitly; CodyEgy does not depend on it.
+        # Android bionic omits several optional Unix group APIs. Tell CPython's
+        # configure checks not to compile wrappers for unavailable functions.
+        # CodyEgy does not use grp or the supplementary-group management APIs.
         env:
-          ac_cv_func_getgrgid: "no"
           ac_cv_header_grp_h: "no"
+          ac_cv_func_getgrgid: "no"
           ac_cv_func_getgrgid_r: "no"
           ac_cv_func_getgrent: "no"
           ac_cv_func_setgrent: "no"
           ac_cv_func_endgrent: "no"
+          ac_cv_func_getgrouplist: "no"
+          ac_cv_func_initgroups: "no"
         run: buildozer android debug
       - name: Verify APK output
         run: |
