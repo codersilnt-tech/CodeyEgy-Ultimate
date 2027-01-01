@@ -45,7 +45,7 @@ class AdvancedAuditTests(unittest.TestCase):
             )
             self.assertEqual(report["results"][0]["status"], "completed")
             self.assertTrue(Path(report["report_file"]).is_file())
-            self.assertIs(run.call_args.kwargs["shell"], False)
+            self.assertIs(run.call_args.kwargs.get("shell", False), False)
             command = run.call_args.args[0]
             self.assertIn("https://example.org", command)
 
