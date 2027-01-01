@@ -222,7 +222,7 @@ def _hibp_email_check(email: str):
     endpoint = "https://haveibeenpwned.com/api/v3/breachedaccount/" + urllib.parse.quote(email, safe="") + "?truncateResponse=false"
     req = urllib.request.Request(endpoint, headers={
         "hibp-api-key": api_key,
-        "user-agent": "CodyEgy-OSINT/3.1 (user-initiated email exposure lookup)",
+        "user-agent": "CodyEgy-OSINT/4.0 (user-initiated email exposure lookup)",
     })
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
