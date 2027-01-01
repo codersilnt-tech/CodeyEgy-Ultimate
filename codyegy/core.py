@@ -669,7 +669,7 @@ def _phone_result_matches(result, value):
 
 def _phone_search_queries(value):
     """Build bounded exact queries for international and common Egyptian national forms."""
-    digits = re.sub(r"\\D", "", value)
+    digits = re.sub(r"\D", "", value)
     if digits.startswith("00"):
         digits = digits[2:]
     international = "+" + digits if digits else value
