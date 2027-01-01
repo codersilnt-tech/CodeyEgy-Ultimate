@@ -1,4 +1,4 @@
-# CodyEgy Ultimate 4.0
+# CodyEgy Ultimate 4.1
 
 **coder4silnt • Security Assessment • Public-Source OSINT**
 
@@ -14,9 +14,9 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 
 ## Current capabilities
 
-- Passive website configuration review: DNS resolution, HTTP observations, security headers, cookie attributes, and TLS certificate validity/expiry.
+- Authorized bounded surface assessment: DNS/IP inventory, passive Certificate Transparency subdomain candidates, 25 common TCP port checks, HTTP headers/cookies, TLS certificate/protocol review, and SSH reachability/banner review.
 - Findings ordered by severity, with evidence and remediation guidance. Missing headers are observations, not automatically exploitable vulnerabilities.
-- Public-source OSINT helpers for usernames, emails, and international phone numbers.
+- Public-source OSINT search coverage across a curated catalog of 100 platforms, including Facebook, Instagram, TikTok, Snapchat, YouTube, X, LinkedIn, Reddit, GitHub and others. These are public search queries, not 100 direct API integrations.
 - Live GitHub public-profile existence check for usernames through the official API; other platform entries remain clearly labeled search leads unless a provider integration is configured.
 - Optional Have I Been Pwned API check for an email address when the user configures their own API key.
 - Optional phone numbering-plan metadata; this does not identify a subscriber.
@@ -26,11 +26,11 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 
 ## Explicit limitations
 
-- No full web crawler, authenticated testing, exploit validation, brute force, credential stuffing, or data extraction.
+- No full web crawler, authenticated testing, exploit validation, brute force, credential stuffing, or data extraction. Only the supplied hostname is actively checked; discovered subdomains remain passive candidates.
 - No collection or display of stolen passwords or private personal records.
 - No claim of complete dark-web/deep-web visibility.
 - No automatic proof that an online profile belongs to a named person.
-- The website module is a passive configuration review, not a full penetration test; it does not establish CVSS-rated vulnerabilities.
+- The website module is a bounded, non-exploitative assessment, not a full penetration test. It does not scan all TCP/UDP ports, exploit services, perform authenticated tests, or validate CVEs/CVSS.
 
 ## Requirements
 
@@ -52,7 +52,7 @@ python -m pip install phonenumbers
 codyegy
 ```
 
-The interactive menu offers website assessment, username/email/phone OSINT, and saved reports.
+The interactive menu offers authorized network surface assessment, username/email/phone OSINT, and saved reports. Website output is grouped into target/IPs, passive subdomains, open TCP ports, TLS/SSH evidence, severity-ranked findings, and remediation.
 
 Direct commands remain available:
 
@@ -64,7 +64,7 @@ codyegy phone +201000000000
 codyegy scan https://your-authorized-domain.example --authorized
 ```
 
-The `--authorized` flag is an explicit confirmation gate, not a substitute for permission.
+The `--authorized` flag is an explicit confirmation gate, not a substitute for permission. The scan checks 25 common TCP ports only; it does not perform a full-range or UDP scan.
 
 ## Linux desktop GUI
 
