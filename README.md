@@ -25,6 +25,25 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 - Interactive terminal menu with colored panels, tables, prompts, and graceful plain-terminal fallback.
 - Linux desktop GUI and Android Kivy front end share the same `codyegy.core` engine.
 
+## Advanced authorized toolchain
+
+CodyEgy also provides an opt-in orchestration command for installed Nmap, testssl.sh,
+WhatWeb, Nuclei (curated HTTP tags only), and OWASP ZAP Baseline. Each active target
+must be listed as an exact hostname in a scope file; wildcard entries and automatic
+scope expansion are rejected. The tools are not auto-installed.
+
+See [docs/ADVANCED_AUDIT.md](docs/ADVANCED_AUDIT.md) for installation and use.
+Example:
+
+```bash
+codyegy advanced https://app.your-domain.example --scope-file scope.txt \
+  --profile standard --tools nmap,testssl,whatweb,nuclei,zap-baseline --authorized
+```
+
+Use `--profile deep --tools nmap` for the full TCP port range with a conservative
+timing profile. UDP is not included. Tool outputs and a JSON orchestration report
+are saved locally under `reports/`.
+
 ## Explicit limitations
 
 - No full web crawler, authenticated testing, exploit validation, brute force, credential stuffing, or data extraction. Only the supplied hostname is actively checked; discovered subdomains remain passive candidates.

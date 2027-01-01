@@ -54,6 +54,13 @@ def main():
     scan.add_argument("url")
     scan.add_argument("--authorized", action="store_true", help="Confirm ownership or written authorization")
     sub.add_parser("methodology", help="Show the safe assessment methodology and tool boundaries")
+    advanced = sub.add_parser("advanced", help="Run explicitly selected advanced tools against an exact allowlisted hostname")
+    advanced.add_argument("url")
+    advanced.add_argument("--scope-file", required=True, help="Text file containing one explicitly authorized hostname per line")
+    advanced.add_argument("--profile", choices=("standard", "deep"), default="standard")
+    advanced.add_argument("--tools", default="nmap,testssl,whatweb,nuclei,zap-baseline", help="Comma-separated installed tools")
+    advanced.add_argument("--authorized", action="store_true", help="Confirm written authorization and approved scan window")
+    advanced.add_argument("--api-discovery", action="store_true", help="Check conventional OpenAPI/Swagger description locations on the exact in-scope origin")
     for kind in ("username", "email", "phone"):
         p = sub.add_parser(kind, help=f"Generate public {kind} OSINT search sources")
         p.add_argument("value")
@@ -97,6 +104,14 @@ NOT RUN BY CODYEGY
 Only test systems covered by written authorization. These checks do not
 constitute a full penetration test or prove that a vulnerability is absent.
 """)
+        return
+    if args.command == "advanced":
+        from .advanced import run_advanced_audit
+        selected = [item.strip() for item in args.tools.split(",") if item.strip()]
+        result = run_advanced_audit(args.url, args.scope_file, selected,
+                                    profile=args.profile, authorized=args.authorized,
+                                    api_discovery=args.api_discovery)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
         return
     if args.command == "scan":
         if not args.authorized:
