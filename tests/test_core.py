@@ -11,6 +11,8 @@ from codyegy.core import (
     osint_lookup,
     redact_url,
     save_report,
+    _phone_result_matches,
+    _phone_search_queries,
 )
 
 
@@ -169,6 +171,16 @@ class CoreTests(unittest.TestCase):
     def test_phone_00_prefix_is_normalized_to_plus(self):
         result = osint_lookup("phone", "0020123456789")
         self.assertEqual(result["query"], "+20123456789")
+
+    def test_phone_search_builds_international_and_egyptian_national_queries(self):
+        queries = _phone_search_queries("+201012345678")
+        self.assertEqual(queries, ['"+201012345678"', '"01012345678"', '"00201012345678"'])
+
+    def test_phone_relevance_accepts_exact_egyptian_national_format(self):
+        result = {"title": "Contact number", "snippet": "Call 010 1234 5678"}
+        self.assertTrue(_phone_result_matches(result, "+201012345678"))
+        unrelated = {"title": "Contact number", "snippet": "Call 010 1234 5679"}
+        self.assertFalse(_phone_result_matches(unrelated, "+201012345678"))
 
     @patch("codyegy.core._search_with_bing_rss", return_value=[
         {"title": "Cheap flights from Cairo", "url": "https://example.org/flights",
