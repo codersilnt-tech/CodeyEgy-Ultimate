@@ -29,7 +29,7 @@ WOLF = r"""
 
 def _plain_header():
     print("\033[96m" + WOLF + "\033[0m")
-    print("\033[1;97m CODY EGY ULTIMATE 4.1  |  coder4silnt\033[0m")
+    print("\033[1;97m CODY EGY ULTIMATE 4.2  |  coder4silnt\033[0m")
     print("\033[90m Security assessment • Public-source OSINT • Local reports\033[0m")
     print("─" * 68)
 
@@ -39,7 +39,7 @@ def header():
         return
     console.print(Panel.fit(
         Text(WOLF, style="bold bright_cyan") +
-        Text("\n  CODYEGY ULTIMATE 4.1", style="bold white") +
+        Text("\n  CODYEGY ULTIMATE 4.2", style="bold white") +
         Text("\n  coder4silnt  •  Security & Intelligence", style="bright_blue"),
         border_style="bright_cyan", box=box.DOUBLE, padding=(0, 2)
     ))
@@ -56,6 +56,11 @@ def _render_result(data: dict, report_path: str):
             print("Candidate names:", ", ".join(data.get("evidence", {}).get("subdomains", [])[:30]) or "None")
             print("HTTP status:", data.get("evidence", {}).get("http", {}).get("status", "Not available"))
             print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
+            recon = data.get("evidence", {}).get("web_recon", {})
+            print("Technology hints:", json.dumps(recon.get("technology_hints", {}), ensure_ascii=False))
+            print("JavaScript references:", len(recon.get("javascript_references", [])))
+            print("Sensitive path status checks:", len(recon.get("sensitive_path_status", [])))
+            print("CORS allow-origin:", recon.get("cors", {}).get("allow_origin", "Not observed"))
             print("\nPORT / SERVICE INVENTORY")
             for item in data.get("evidence", {}).get("port_scan", []):
                 if item.get("state") == "open":
@@ -84,6 +89,15 @@ def _render_result(data: dict, report_path: str):
             f"Findings: {summary.get('findings_total', len(data.get('findings', [])))}",
             title="Target overview", border_style="bright_cyan"
         ))
+        recon = data.get("evidence", {}).get("web_recon", {})
+        recon_table = Table(title="HTTP reconnaissance", box=box.SIMPLE)
+        recon_table.add_column("Check", style="cyan")
+        recon_table.add_column("Observation", overflow="fold")
+        recon_table.add_row("Technology hints", json.dumps(recon.get("technology_hints", {}), ensure_ascii=False) or "None")
+        recon_table.add_row("JavaScript references", str(len(recon.get("javascript_references", []))))
+        recon_table.add_row("Sensitive path status checks", str(len(recon.get("sensitive_path_status", []))))
+        recon_table.add_row("CORS allow-origin", str(recon.get("cors", {}).get("allow_origin", "Not observed")))
+        console.print(recon_table)
         ports_table = Table(title="Open TCP ports", box=box.ROUNDED, expand=True)
         ports_table.add_column("Port", justify="right", style="cyan")
         ports_table.add_column("Service")
