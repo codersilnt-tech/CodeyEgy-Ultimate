@@ -41,7 +41,7 @@ def show(data):
 def main():
     parser = argparse.ArgumentParser(prog="codyegy", description="CodyEgy Security & OSINT")
     sub = parser.add_subparsers(dest="command")
-    scan = sub.add_parser("scan", help="Passive website configuration assessment")
+    scan = sub.add_parser("scan", help="Authorized bounded network surface assessment")
     scan.add_argument("url")
     scan.add_argument("--authorized", action="store_true", help="Confirm ownership or written authorization")
     for kind in ("username", "email", "phone"):
