@@ -26,14 +26,24 @@ def normalize_url(raw: str) -> str:
     raw = raw.strip()
     if not raw:
         raise ValueError("URL is empty")
+    # Reject explicitly supplied unsupported schemes instead of accidentally
+    # treating e.g. ftp://host as an HTTPS hostname.
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", raw) and not re.match(r"^https?://", raw, re.I):
+        raise ValueError("Only http:// and https:// URLs are supported")
     if not re.match(r"^https?://", raw, re.I):
         raw = "https://" + raw
-    p = urllib.parse.urlsplit(raw)
-    if p.scheme not in ("http", "https") or not p.hostname:
+    try:
+        p = urllib.parse.urlsplit(raw)
+        port = p.port  # Force validation of malformed/out-of-range ports.
+    except ValueError as exc:
+        raise ValueError("Enter a valid http:// or https:// URL") from exc
+    if p.scheme.lower() not in ("http", "https") or not p.hostname:
         raise ValueError("Enter a valid http:// or https:// URL")
     if p.username or p.password:
         raise ValueError("Credentials in URLs are not accepted")
-    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path or "/", p.query, ""))
+    if any(ch.isspace() for ch in p.hostname):
+        raise ValueError("URL hostname cannot contain whitespace")
+    return urllib.parse.urlunsplit((p.scheme.lower(), p.netloc, p.path or "/", p.query, ""))
 
 def redact_url(raw: str) -> str:
     p = urllib.parse.urlsplit(raw)
