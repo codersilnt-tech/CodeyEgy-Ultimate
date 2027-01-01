@@ -26,7 +26,6 @@ CodyEgy is maintained for **Termux, Linux, and Debian** only.
 
 ## Explicitly out of scope
 
-- Native Android packaging and distribution.
 - Exhaustive internet, deep-web, or dark-web coverage; 100-platform links are not exhaustive coverage.
 - Full crawler, authenticated testing, exploit validation, brute force, credential stuffing, or destructive penetration testing.
 - Access to private accounts, credentials, stolen-password dumps, or non-public personal records.
