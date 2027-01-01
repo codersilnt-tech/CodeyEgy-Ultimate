@@ -71,6 +71,21 @@ codyegy scan https://your-authorized-domain.example --authorized
 
 The `--authorized` flag is an explicit confirmation gate, not a substitute for permission. The scan checks 25 common TCP ports only; it does not perform a full-range or UDP scan.
 
+## Termux graphical GUI (Termux:X11)
+
+The existing Kivy interface can also be displayed through Termux:X11. The
+recommended setup uses Debian proot with Debian's `python3-kivy` package;
+Termux:X11 itself is only the display server and does not install Kivy.
+Follow [docs/TERMUX_GUI.md](docs/TERMUX_GUI.md). Once Kivy and `DISPLAY=:1`
+are available, run:
+
+```bash
+bash scripts/termux-x11-gui.sh
+```
+
+This is a Linux-style GUI session on Android, separate from the native APK.
+Both use the same `codyegy.core` assessment engine.
+
 ## Linux desktop GUI
 
 ```bash
