@@ -172,6 +172,21 @@ class CodyEgyWindow(QMainWindow):
     def show_osint(self, result):
         data, path = result; lines = [f"Type: {data['type']}", f"Query: {data['query']}", f"Report: {path}", "", "PUBLIC SEARCH SOURCES"]
         for source in data["sources"]: lines.append(f"{source['name']}: {source['url']}")
+        if data.get("provider_checks"):
+            lines += ["", "LIVE PROVIDER CHECKS"]
+            for check in data["provider_checks"]:
+                lines.append(f"{check.get('provider')}: {check.get('status')}")
+                if check.get("profile_url"): lines.append("Profile: " + check["profile_url"])
+                if check.get("breach_count") is not None: lines.append(f"Breaches reported: {check['breach_count']}")
+                if check.get("note"): lines.append("Note: " + check["note"])
+                if check.get("detail"): lines.append("Detail: " + check["detail"])
+                for breach in check.get("breaches", [])[:10]:
+                    lines.append(f"• {breach.get('name', 'Unknown breach')} ({breach.get('breach_date', 'date unavailable')})")
+        if data.get("phone_metadata"):
+            meta = data["phone_metadata"]
+            lines += ["", "PHONE NUMBERING METADATA"]
+            for key in ("valid", "possible", "region", "country_code", "international_format", "note", "status"):
+                if key in meta: lines.append(f"{key}: {meta[key]}")
         lines += ["", "LIMITATIONS"] + ["• " + x for x in data.get("limitations", [])]
         self.osint_output.setPlainText("\n".join(lines)); self.refresh_reports()
 
