@@ -52,3 +52,20 @@ Each tool's output and a JSON orchestration report are saved locally under `repo
 A tool's completion is not proof that a target is secure. Review results for false positives, confirm affected versions and configurations with the owner, and validate only in the approved scope and window. This integration does not perform brute force, credential stuffing, destructive exploit tests, database extraction, denial-of-service testing or authenticated application testing.
 
 For authenticated testing, business logic, access control/IDOR and exploitability validation, use dedicated test accounts and a staging environment with explicit written approval.
+
+## API description inventory
+
+Add `--api-discovery` to check six conventional OpenAPI/Swagger description
+locations on the exact in-scope origin:
+
+```bash
+codyegy advanced https://api.your-domain.example --scope-file scope.txt \
+  --tools whatweb --api-discovery --authorized
+```
+
+This makes only bounded GET requests for API documentation metadata. Redirects
+are not followed; response bodies are capped at 1 MB. If a document is found,
+the report records its declared API path count and security-scheme names.
+This does not invoke API operations, test IDOR, bypass authentication, or prove
+that endpoints enforce authorization correctly. Those checks require approved
+test identities and a controlled test plan.
