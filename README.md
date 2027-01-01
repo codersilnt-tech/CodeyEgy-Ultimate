@@ -17,6 +17,7 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 - Passive website configuration review: DNS resolution, HTTP observations, security headers, cookie attributes, and TLS certificate validity/expiry.
 - Findings ordered by severity, with evidence and remediation guidance. Missing headers are observations, not automatically exploitable vulnerabilities.
 - Public-source OSINT helpers for usernames, emails, and international phone numbers.
+- Live GitHub public-profile existence check for usernames through the official API; other platform entries remain clearly labeled search leads unless a provider integration is configured.
 - Optional Have I Been Pwned API check for an email address when the user configures their own API key.
 - Optional phone numbering-plan metadata; this does not identify a subscriber.
 - Local JSON reports and report browsing in the terminal and desktop GUI.
