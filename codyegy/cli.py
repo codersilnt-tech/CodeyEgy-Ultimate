@@ -31,7 +31,9 @@ def main():
         p.add_argument("value")
     args = parser.parse_args()
     if not args.command:
-        parser.print_help(); return
+        from .terminal_ui import interactive_menu
+        interactive_menu()
+        return
     if args.command == "scan":
         if not args.authorized:
             parser.error("Website assessment requires --authorized confirmation.")
