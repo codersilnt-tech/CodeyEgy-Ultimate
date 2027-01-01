@@ -174,6 +174,26 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             osint_lookup("unknown", "value")
 
+
+    def test_keyless_tavily_search_returns_public_results_and_counts_success(self):
+        import os
+        with tempfile.TemporaryDirectory() as folder:
+            payload = {"results": [{"title": "Public page", "url": "https://example.org", "content": "Public snippet"}]}
+            response = MagicMock()
+            response.__enter__.return_value = response
+            response.read.return_value = json.dumps(payload).encode()
+            with patch.dict(os.environ, {"CODYEGY_CONFIG_DIR": folder}, clear=True):
+                with patch("codyegy.core.urllib.request.urlopen", return_value=response):
+                    result = osint_lookup("username", "public_handle", allow_external_search=True)
+            self.assertEqual(result["public_web_search"]["provider"], "Tavily")
+            self.assertEqual(result["public_web_search"]["status"], "found")
+            self.assertEqual(result["public_web_search"]["successful_searches"], 1)
+            self.assertEqual(result["public_web_search"]["results"][0]["url"], "https://example.org")
+
+    def test_external_search_requires_explicit_consent(self):
+        result = osint_lookup("username", "public_handle")
+        self.assertEqual(result["public_web_search"]["status"], "consent_required")
+
     def test_save_report_writes_valid_json(self):
         data = {"type": "username", "query": "test_user", "sources": []}
         with tempfile.TemporaryDirectory() as folder:
