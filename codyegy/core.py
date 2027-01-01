@@ -333,7 +333,7 @@ def assess_website(raw_url: str, authorized: bool = False):
         "findings": findings, "evidence": evidence,
         "limitations": [
             "This is a bounded defensive surface review, not a full penetration test.",
-            "Only 24 common TCP ports are checked; UDP, full-range scans and service exploitation are not performed.",
+            "Only 25 common TCP ports are checked; UDP, full-range scans and service exploitation are not performed.",
             "Only the explicitly supplied hostname is actively probed. Certificate Transparency names are passive candidates.",
             "SSH review is limited to TCP reachability and an unauthenticated identification banner; no login or brute force is attempted.",
             "No exploit payloads, credential attacks, authenticated tests, crawling, or data extraction are performed.",
