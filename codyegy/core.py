@@ -324,7 +324,7 @@ def assess_website(raw_url: str, authorized: bool = False):
     counts = {level: sum(1 for item in findings if item["severity"] == level)
               for level in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")}
     return {
-        "project": "CodyEgy", "version": "4.2.0",
+        "project": "CodyEgy", "version": "4.3.0",
         "scan_time_utc": utc_now(), "target": redact_url(url),
         "assessment_type": "authorized_bounded_surface_and_configuration_assessment",
         "scope": {
@@ -556,70 +556,136 @@ def _hibp_email_check(email: str):
         return {"provider": "Have I Been Pwned", "status": "lookup_failed", "detail": str(exc)}
 
 
-def _public_web_search(kind, value):
-    import os
-    from pathlib import Path
-    keys = {
-        "Tavily": os.environ.get("TAVILY_API_KEY", "").strip(),
-        "Exa": os.environ.get("EXA_API_KEY", "").strip(),
-        "Serper": os.environ.get("SERPER_API_KEY", "").strip(),
-    }
-    provider = next((name for name in ("Tavily", "Exa", "Serper") if keys[name]), "Tavily")
-    mode = "keyed" if keys[provider] else "keyless"
-    state_dir = Path(os.environ.get("CODYEGY_CONFIG_DIR", str(Path.home() / ".config" / "codyegy")))
-    state_file = state_dir / "free_search_usage.json"
-    state = {"successful_searches": 0}
-    try:
-        state.update(json.loads(state_file.read_text(encoding="utf-8")))
-    except (OSError, ValueError, TypeError):
-        pass
-    if mode == "keyless" and state["successful_searches"] >= 20:
-        return {"provider": provider, "status": "free_quota_exhausted", "free_limit": 20, "results": []}
-    query = '"' + value + '"'
-    if provider == "Tavily":
-        body = {"query": query, "max_results": 8, "search_depth": "basic"}
-        headers = {"Content-Type": "application/json"}
-        if mode == "keyed":
-            headers["Authorization"] = "Bearer " + keys[provider]
-        else:
-            headers["X-Tavily-Access-Mode"] = "keyless"
-        url = "https://api.tavily.com/search"
-    elif provider == "Exa":
-        body = {"query": query, "type": "auto", "numResults": 8}
-        headers = {"Content-Type": "application/json", "x-api-key": keys[provider]}
-        url = "https://api.exa.ai/search"
-    else:
-        body = {"q": query, "num": 8}
-        headers = {"Content-Type": "application/json", "X-API-KEY": keys[provider]}
-        url = "https://google.serper.dev/search"
-    try:
-        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=18) as response:
-            data = json.loads(response.read(1500000).decode("utf-8", "replace"))
-        if provider == "Tavily":
-            rows = data.get("results", [])
-            results = [{"title": x.get("title"), "url": x.get("url"), "snippet": x.get("content")} for x in rows]
-        elif provider == "Exa":
-            rows = data.get("results", [])
-            results = [{"title": x.get("title"), "url": x.get("url"), "snippet": x.get("text")} for x in rows]
-        else:
-            rows = data.get("organic", [])
-            results = [{"title": x.get("title"), "url": x.get("link"), "snippet": x.get("snippet")} for x in rows]
-        if mode == "keyless":
-            state["successful_searches"] += 1
-            state_dir.mkdir(parents=True, exist_ok=True)
-            state_file.write_text(json.dumps(state), encoding="utf-8")
-        return {"provider": provider, "status": "found" if results else "no_public_result",
-                "mode": mode, "results": results, "result_count": len(results),
-                "successful_searches": state["successful_searches"] if mode == "keyless" else None,
-                "free_limit": 20 if mode == "keyless" else None,
-                "note": "Public search results do not prove identity or account ownership."}
-    except urllib.error.HTTPError as exc:
-        return {"provider": provider, "status": "rate_limited" if exc.code == 429 else "provider_error",
-                "http_status": exc.code, "results": []}
-    except Exception as exc:
-        return {"provider": provider, "status": "provider_error", "detail": type(exc).__name__, "results": []}
+def _search_with_tavily(query, api_key=None):
+    body = {"query": query, "max_results": 8, "search_depth": "basic"}
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = "Bearer " + api_key
+    req = urllib.request.Request(
+        "https://api.tavily.com/search", data=json.dumps(body).encode(),
+        headers=headers, method="POST"
+    )
+    with urllib.request.urlopen(req, timeout=18) as response:
+        data = json.loads(response.read(1500000).decode("utf-8", "replace"))
+    return [{"title": x.get("title"), "url": x.get("url"), "snippet": x.get("content")}
+            for x in data.get("results", [])]
 
+
+def _search_with_exa(query, api_key):
+    body = {"query": query, "type": "auto", "numResults": 8}
+    req = urllib.request.Request(
+        "https://api.exa.ai/search", data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "x-api-key": api_key}, method="POST"
+    )
+    with urllib.request.urlopen(req, timeout=18) as response:
+        data = json.loads(response.read(1500000).decode("utf-8", "replace"))
+    return [{"title": x.get("title"), "url": x.get("url"), "snippet": x.get("text")}
+            for x in data.get("results", [])]
+
+
+def _search_with_serper(query, api_key):
+    body = {"q": query, "num": 8}
+    req = urllib.request.Request(
+        "https://google.serper.dev/search", data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "X-API-KEY": api_key}, method="POST"
+    )
+    with urllib.request.urlopen(req, timeout=18) as response:
+        data = json.loads(response.read(1500000).decode("utf-8", "replace"))
+    return [{"title": x.get("title"), "url": x.get("link"), "snippet": x.get("snippet")}
+            for x in data.get("organic", [])]
+
+
+def _search_with_duckduckgo(query):
+    from html import unescape
+    url = "https://html.duckduckgo.com/html/?q=" + urllib.parse.quote(query)
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (compatible; CodyEgy/4.3; public search)",
+        "Accept": "text/html",
+    })
+    with urllib.request.urlopen(req, timeout=15) as response:
+        page = response.read(1200000).decode("utf-8", "replace")
+    results = []
+    for match in re.finditer(
+        r'<a[^>]+class=["\'][^"\']*result__a[^"\']*["\'][^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
+        page, re.I | re.S
+    ):
+        href, title = match.groups()
+        title = re.sub(r"<[^>]+>", "", title)
+        href = unescape(href)
+        if href.startswith("//"):
+            href = "https:" + href
+        if href.startswith("http"):
+            results.append({"title": unescape(title).strip(), "url": href, "snippet": None})
+        if len(results) >= 8:
+            break
+    if not results and ("anomaly" in page.lower() or "captcha" in page.lower()):
+        raise RuntimeError("DuckDuckGo returned an anti-bot challenge")
+    return results
+
+
+def _search_with_bing_rss(query):
+    import xml.etree.ElementTree as ET
+    url = "https://www.bing.com/search?format=rss&q=" + urllib.parse.quote(query)
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (compatible; CodyEgy/4.3; public search)",
+        "Accept": "application/rss+xml, application/xml, text/xml",
+    })
+    with urllib.request.urlopen(req, timeout=15) as response:
+        payload = response.read(1200000)
+    root = ET.fromstring(payload)
+    results = []
+    for item in root.findall(".//item")[:8]:
+        results.append({
+            "title": item.findtext("title"),
+            "url": item.findtext("link"),
+            "snippet": item.findtext("description"),
+        })
+    return [x for x in results if x.get("url")]
+
+
+def _public_web_search(kind, value):
+    """Try real search providers in order; report failures instead of pretending links were checked."""
+    import os
+    query = '"' + value + '"'
+    configured = []
+    for name, env_name, searcher in (
+        ("Tavily", "TAVILY_API_KEY", _search_with_tavily),
+        ("Exa", "EXA_API_KEY", _search_with_exa),
+        ("Serper", "SERPER_API_KEY", _search_with_serper),
+    ):
+        key = os.environ.get(env_name, "").strip()
+        if key:
+            configured.append((name, lambda q, fn=searcher, k=key: fn(q, k)))
+    attempts = configured + [
+        ("DuckDuckGo", _search_with_duckduckgo),
+        ("Bing RSS", _search_with_bing_rss),
+    ]
+    failures = []
+    for provider, searcher in attempts:
+        try:
+            results = searcher(query)
+            if results:
+                return {
+                    "provider": provider, "status": "found", "mode": "public_search",
+                    "results": results[:8], "result_count": len(results[:8]),
+                    "attempts": failures,
+                    "note": "Search results are leads only and do not prove identity or account ownership.",
+                }
+            failures.append({"provider": provider, "status": "no_results"})
+        except urllib.error.HTTPError as exc:
+            status = "rate_limited" if exc.code == 429 else (
+                "blocked" if exc.code in (401, 403, 503) else "provider_error"
+            )
+            failures.append({"provider": provider, "status": status, "http_status": exc.code})
+        except Exception as exc:
+            failures.append({"provider": provider, "status": "provider_error",
+                             "detail": type(exc).__name__})
+    return {
+        "provider": failures[-1]["provider"] if failures else "none",
+        "status": "all_providers_failed" if failures else "no_provider_available",
+        "results": [], "result_count": 0, "attempts": failures,
+        "note": "No search results were retrieved. Search links below are not checked.",
+    }
 
 def osint_lookup(kind: str, value: str, allow_external_search: bool = False):
     value = value.strip()
@@ -648,7 +714,7 @@ def osint_lookup(kind: str, value: str, allow_external_search: bool = False):
         "provider_checks": [],
         "limitations": [
             "100 public-platform search queries are supplied; these are search leads, not 100 direct API integrations or a complete crawl.",
-            "The search term is sent to the selected public search engine when a link is opened.",
+            "Search providers are queried only after explicit consent for email and phone searches; links listed below are not themselves checked.",
             "A search result or profile URL does not prove that an account belongs to the queried person.",
             "Private accounts, authentication barriers, credentials, and non-public data are not accessed.",
             "Deep-web and dark-web coverage is not comprehensive. Only explicitly configured, lawful threat-intelligence providers can be queried.",
