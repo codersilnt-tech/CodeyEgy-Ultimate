@@ -33,6 +33,10 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 - No automatic proof that an online profile belongs to a named person.
 - The website module is a bounded, non-exploitative assessment, not a full penetration test. It does not scan all TCP/UDP ports, exploit services, perform authenticated tests, or validate CVEs/CVSS.
 
+## Web assessment methodology
+
+Run `codyegy methodology` to display the built-in scope, safe optional inventory commands, and manual-only test boundaries. The detailed guide is [docs/MANUAL_PENTEST_CHECKLIST.md](docs/MANUAL_PENTEST_CHECKLIST.md).
+
 ## Requirements
 
 - Python 3.10+
