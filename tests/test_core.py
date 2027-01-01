@@ -64,7 +64,8 @@ class CoreTests(unittest.TestCase):
         }
         names = {source["name"] for source in result["sources"]}
         self.assertTrue(platform_names.issubset(names))
-        self.assertEqual(result["public_platform_catalog_count"], 100)\n        self.assertGreaterEqual(len(result["sources"]), 100)
+        self.assertEqual(result["public_platform_catalog_count"], 100)
+        self.assertGreaterEqual(len(result["sources"]), 100)
         self.assertTrue(all(source["status"] == "not_checked" for source in result["sources"]))
 
     def test_normalize_url_adds_https(self):
