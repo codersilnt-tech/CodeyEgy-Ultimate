@@ -16,6 +16,11 @@ def show(data):
         print("HTTP status:", http.get("status", "Not available"))
         print("Server header:", http.get("server_header", "Not disclosed"))
         print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
+        recon = data.get("evidence", {}).get("web_recon", {})
+        print("Technology hints:", json.dumps(recon.get("technology_hints", {}), ensure_ascii=False))
+        print("JavaScript references:", len(recon.get("javascript_references", [])))
+        print("Sensitive-path status checks:", len(recon.get("sensitive_path_status", [])))
+        print("CORS observation:", recon.get("cors", {}).get("allow_origin", "Not observed"))
         print("\n--- OPEN PORTS / SERVICES ---")
         for port in data.get("evidence", {}).get("port_scan", []):
             if port.get("state") == "open":
