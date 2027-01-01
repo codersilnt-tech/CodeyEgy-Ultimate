@@ -46,7 +46,6 @@ pkg update && pkg upgrade -y
 pkg install python git -y
 git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
 cd CodeyEgy-Ultimate
-python -m pip install --upgrade pip
 python -m pip install -e .
 python -m pip install phonenumbers
 codyegy
