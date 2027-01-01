@@ -324,7 +324,7 @@ def assess_website(raw_url: str, authorized: bool = False):
     counts = {level: sum(1 for item in findings if item["severity"] == level)
               for level in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")}
     return {
-        "project": "CodyEgy", "version": "4.3.0",
+        "project": "CodyEgy", "version": "4.2.0",
         "scan_time_utc": utc_now(), "target": redact_url(url),
         "assessment_type": "authorized_bounded_surface_and_configuration_assessment",
         "scope": {
