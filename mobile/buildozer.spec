@@ -6,7 +6,7 @@ source.dir = ..
 source.include_exts = py,kv,json,md,svg
 source.exclude_dirs = .git,.venv,venv,tests,reports,__pycache__,.buildozer,bin,dist,build,.pytest_cache,.mypy_cache
 version = 4.2.0
-requirements = python3==3.12.9,hostpython3==3.12.9,kivy,phonenumbers
+requirements = python3==3.12.9,hostpython3==3.12.9,kivy,pillow,phonenumbers
 orientation = portrait
 fullscreen = 1
 android.permissions = INTERNET
