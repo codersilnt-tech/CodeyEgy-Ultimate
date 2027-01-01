@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="fur" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".48" stop-color="#d9f5ff"/><stop offset="1" stop-color="#3a9bd8"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="redglow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<circle cx="256" cy="256" r="224" fill="#071321" stroke="#168fc4" stroke-width="7"/>
+<circle cx="256" cy="256" r="208" fill="none" stroke="#43d9ff" stroke-opacity=".35" stroke-width="2"/>
+<path d="M115 365 L92 105 L213 166 Q256 139 299 166 L420 105 L397 365 Q359 435 256 449 Q153 435 115 365Z" fill="#0b1c30" stroke="url(#fur)" stroke-width="12" stroke-linejoin="round" filter="url(#glow)"/>
+<path d="M130 335 L119 145 L211 197 L256 182 L301 197 L393 145 L382 335 Q351 408 256 421 Q161 408 130 335Z" fill="#eafaff" stroke="#5de2ff" stroke-width="5"/>
+<path d="M145 170 L205 220 L235 280 L190 255 L154 274Z" fill="#d9f8ff"/>
+<path d="M367 170 L307 220 L277 280 L322 255 L358 274Z" fill="#e8f8ff"/>
+<path d="M151 282 L218 263 L245 287 L207 303Z" fill="#ff3d54" filter="url(#redglow)"/>
+<path d="M361 282 L294 263 L267 287 L305 303Z" fill="#ff3d54" filter="url(#redglow)"/>
+<path d="M256 273 L226 326 L256 348 L286 326Z" fill="#d8f5ff" stroke="#5de2ff" stroke-width="4"/>
+<path d="M218 357 Q256 378 294 357 M235 385 L256 398 L277 385" fill="none" stroke="#8deaff" stroke-width="7" stroke-linecap="round"/>
+<path d="M182 337 L218 346 M330 337 L294 346" stroke="#e6fbff" stroke-width="5" stroke-linecap="round"/>
+<text x="256" y="482" text-anchor="middle" fill="#9deaff" font-family="monospace" font-size="23" letter-spacing="4">CODER4SILNT</text>
+</svg>

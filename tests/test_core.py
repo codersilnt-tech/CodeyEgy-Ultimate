@@ -1,7 +1,11 @@
 import unittest
-from codyegy.core import normalize_url, osint_lookup, redact_url
+from codyegy.core import assess_website, normalize_url, osint_lookup, redact_url
 
 class CoreTests(unittest.TestCase):
+    def test_assessment_requires_authorization(self):
+        with self.assertRaises(PermissionError):
+            assess_website("https://example.org", authorized=False)
+
     def test_normalize_url_adds_https(self):
         self.assertEqual(normalize_url("example.org"), "https://example.org/")
 

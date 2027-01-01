@@ -48,7 +48,7 @@ def redact_url(raw: str) -> str:
 def request_headers(url: str, timeout: int = 10):
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "CodyEgy/2.0 (authorized passive assessment)", "Accept": "*/*"},
+        headers={"User-Agent": "CodyEgy/4.0 (authorized passive assessment)", "Accept": "*/*"},
         method="GET",
     )
     context = ssl.create_default_context()
@@ -131,7 +131,7 @@ def assess_website(raw_url: str, authorized: bool = False):
     if parsed.scheme == "https":
         try:
             context = ssl.create_default_context()
-            with socket.create_connection((host, 443), timeout=8) as sock:
+            with socket.create_connection((host, parsed.port or 443), timeout=8) as sock:
                 with context.wrap_socket(sock, server_hostname=host) as tls_sock:
                     cert = tls_sock.getpeercert()
                     expiry = dt.datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z").replace(tzinfo=dt.timezone.utc)
@@ -166,7 +166,7 @@ def assess_website(raw_url: str, authorized: bool = False):
     findings.sort(key=lambda x: SEVERITY_ORDER.get(x["severity"], 0), reverse=True)
     return {
         "project": "CodyEgy",
-        "version": "2.0.0",
+        "version": "4.0.0",
         "scan_time_utc": utc_now(),
         "target": redact_url(url),
         "assessment_type": "passive_http_tls_configuration_review",
@@ -222,7 +222,7 @@ def _hibp_email_check(email: str):
     endpoint = "https://haveibeenpwned.com/api/v3/breachedaccount/" + urllib.parse.quote(email, safe="") + "?truncateResponse=false"
     req = urllib.request.Request(endpoint, headers={
         "hibp-api-key": api_key,
-        "user-agent": "CodyEgy-OSINT/3.1 (user-initiated email exposure lookup)",
+        "user-agent": "CodyEgy-OSINT/4.0 (user-initiated email exposure lookup)",
     })
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
@@ -260,7 +260,7 @@ def osint_lookup(kind: str, value: str):
         raise ValueError("Unsupported OSINT type")
 
     result = {
-        "project": "CodyEgy", "version": "3.1.0", "type": kind, "query": value,
+        "project": "CodyEgy", "version": "4.0.0", "type": kind, "query": value,
         "created_utc": utc_now(),
         "sources": [{**src, "status": "not_checked", "coverage_note": "Search link only; no automated account verification."}
                     for src in _public_sources(kind, value)],
@@ -297,7 +297,7 @@ def osint_lookup(kind: str, value: str):
 def save_report(data, reports_dir="reports"):
     folder = Path(reports_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     filename = f"{data.get('type', 'website')}_{stamp}.json"
     path = folder / filename
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")

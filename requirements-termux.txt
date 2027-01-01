@@ -1,1 +1,2 @@
-# Minimal Termux install: no third-party packages required for CLI.
+-e .
+phonenumbers>=8.13

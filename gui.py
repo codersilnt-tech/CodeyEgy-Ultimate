@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodyEgy v3.0 desktop GUI (Linux; PySide6)."""
+"""CodyEgy Ultimate 4.0 desktop GUI (Linux; PySide6)."""
 from __future__ import annotations
 
 import json
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QFont
+from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
@@ -57,7 +58,7 @@ class Task(QObject):
 class CodyEgyWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("CodyEgy v3.0 | Security & OSINT")
+        self.setWindowTitle("CodyEgy Ultimate 4.0 | coder4silnt")
         self.resize(1120, 760)
         self.setMinimumSize(780, 560)
         self._thread = None
@@ -72,7 +73,9 @@ class CodyEgyWindow(QMainWindow):
 
         sidebar = QFrame(); sidebar.setObjectName("Sidebar"); sidebar.setFixedWidth(220)
         sv = QVBoxLayout(sidebar); sv.setContentsMargins(16,18,16,16)
-        brand = QLabel("CodyEgy"); brand.setObjectName("Brand"); sv.addWidget(brand)
+        logo = QSvgWidget(str(APP_DIR / "assets" / "coder4silnt-wolf.svg")); logo.setFixedSize(174, 174); sv.addWidget(logo, alignment=Qt.AlignHCenter)
+        brand = QLabel("CODYEGY"); brand.setObjectName("Brand"); brand.setAlignment(Qt.AlignCenter); sv.addWidget(brand)
+        signature = QLabel("coder4silnt"); signature.setStyleSheet("color:#ff536b;font-size:13px;font-weight:800;"); signature.setAlignment(Qt.AlignCenter); sv.addWidget(signature)
         sub = QLabel("SECURITY & INTELLIGENCE"); sub.setObjectName("Subtle"); sub.setWordWrap(True); sv.addWidget(sub)
         sv.addSpacing(22)
         for txt in ("◈  Website assessment", "◎  Public OSINT", "▤  Reports"):
@@ -91,7 +94,7 @@ class CodyEgyWindow(QMainWindow):
 
         self.tabs = QTabWidget(); main.addWidget(self.tabs, 1)
         self.build_scan_tab(); self.build_osint_tab(); self.build_reports_tab()
-        foot = QLabel("CodyEgy v3.0 • Local reports • Use only systems and data you are authorized to assess")
+        foot = QLabel("CodyEgy Ultimate 4.0 • coder4silnt • Local reports • Use only systems and data you are authorized to assess")
         foot.setObjectName("Subtle"); foot.setAlignment(Qt.AlignCenter); main.addWidget(foot)
 
     def build_scan_tab(self):
