@@ -58,7 +58,7 @@ def redact_url(raw: str) -> str:
 def request_headers(url: str, timeout: int = 10):
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "CodyEgy/4.0 (authorized passive assessment)", "Accept": "*/*"},
+        headers={"User-Agent": "CodyEgy/4.1 (authorized passive assessment)", "Accept": "*/*"},
         method="GET",
     )
     context = ssl.create_default_context()
@@ -496,7 +496,7 @@ def _github_username_check(username: str):
         endpoint,
         headers={
             "Accept": "application/vnd.github+json",
-            "User-Agent": "CodyEgy-OSINT/4.0 (public profile existence check)",
+            "User-Agent": "CodyEgy-OSINT/4.1 (public profile existence check)",
         },
     )
     try:
@@ -530,7 +530,7 @@ def _hibp_email_check(email: str):
     endpoint = "https://haveibeenpwned.com/api/v3/breachedaccount/" + urllib.parse.quote(email, safe="") + "?truncateResponse=false"
     req = urllib.request.Request(endpoint, headers={
         "hibp-api-key": api_key,
-        "user-agent": "CodyEgy-OSINT/4.0 (user-initiated email exposure lookup)",
+        "user-agent": "CodyEgy-OSINT/4.1 (user-initiated email exposure lookup)",
     })
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
