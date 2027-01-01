@@ -7,7 +7,7 @@ from .intelligence import (image_intelligence, image_search_sources, domain_inte
 
 def show(data):
     print(json.dumps(data, indent=2, ensure_ascii=False))
-    print("\\nLimitations:")
+    print("\nLimitations:")
     for item in data.get("limitations", []):
         print(f"- {item}")
 
@@ -85,7 +85,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
             allow_search = answer == "YES"
         data = osint_lookup(args.command, args.value, allow_external_search=allow_search)
     show(data)
-    print("\\n[+] Report:", save_report(data))
+    print("\n[+] Report:", save_report(data))
 
 if __name__ == "__main__":
     main()
