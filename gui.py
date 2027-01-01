@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodyEgy Ultimate 4.2 desktop GUI (Linux; PySide6)."""
+"""CodyEgy Ultimate 5.0 desktop GUI (Linux; PySide6)."""
 from __future__ import annotations
 
 import json
@@ -59,7 +59,7 @@ class Task(QObject):
 class CodyEgyWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("CodyEgy Ultimate 4.2 | coder4silnt")
+        self.setWindowTitle("CodyEgy Ultimate 5.0 | coder4silnt")
         self.resize(1120, 760)
         self.setMinimumSize(780, 560)
         self._thread = None
@@ -95,7 +95,7 @@ class CodyEgyWindow(QMainWindow):
 
         self.tabs = QTabWidget(); main.addWidget(self.tabs, 1)
         self.build_scan_tab(); self.build_osint_tab(); self.build_reports_tab()
-        foot = QLabel("CodyEgy Ultimate 4.2 • coder4silnt • Local reports • Use only systems and data you are authorized to assess")
+        foot = QLabel("CodyEgy Ultimate 5.0 • coder4silnt • Local reports • Use only systems and data you are authorized to assess")
         foot.setObjectName("Subtle"); foot.setAlignment(Qt.AlignCenter); main.addWidget(foot)
 
     def build_scan_tab(self):
