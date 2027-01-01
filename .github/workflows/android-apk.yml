@@ -12,6 +12,7 @@ on:
       - feature/android-apk-foundation
       - main
       - feature/coder4silnt-wolf-ui
+      - fix/mobile-fullscreen-wolf-branding
     paths:
       - "main.py"
       - "codyegy/**"
