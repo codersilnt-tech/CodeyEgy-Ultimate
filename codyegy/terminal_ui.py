@@ -49,33 +49,33 @@ def _render_result(data: dict, report_path: str):
     if not RICH:
         if "findings" in data:
             summary = data.get("summary", {})
-            print("\\n=== AUTHORIZED SURFACE ASSESSMENT ===")
+            print("\n=== AUTHORIZED SURFACE ASSESSMENT ===")
             print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
             print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
             print("Subdomain candidates:", summary.get("subdomain_candidates", 0))
             print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
-            print("\\nPORT / SERVICE INVENTORY")
+            print("\nPORT / SERVICE INVENTORY")
             for item in data.get("evidence", {}).get("port_scan", []):
                 if item.get("state") == "open":
                     print(f"  {item['port']:>5}/tcp  OPEN  {item['service']}  {item.get('banner') or ''}")
-            print("\\nFINDINGS (highest severity first)")
+            print("\nFINDINGS (highest severity first)")
             for i, item in enumerate(data.get("findings", []), 1):
                 print(f"{i:>2}. [{item['severity']}] {item['title']}")
                 print("    " + item["description"])
                 print("    Fix: " + item["recommendation"])
-            print("\\nSEVERITY COUNTS:", summary.get("severity_counts", {}))
+            print("\nSEVERITY COUNTS:", summary.get("severity_counts", {}))
         else:
             print(json.dumps(data, indent=2, ensure_ascii=False))
-        print(f"\\n[+] Saved: {report_path}")
+        print(f"\n[+] Saved: {report_path}")
         return
-    console.print(f"\\n[bold green]✓ Report saved:[/bold green] {report_path}")
+    console.print(f"\n[bold green]✓ Report saved:[/bold green] {report_path}")
     if "findings" in data:
         summary = data.get("summary", {})
         console.print(Panel(
-            f"Target: [bold]{data.get('scope', {}).get('active_target', data.get('target'))}[/bold]\\n"
-            f"Resolved IPs: {', '.join(summary.get('resolved_ips', [])) or 'None'}\\n"
-            f"Passive subdomain candidates: {summary.get('subdomain_candidates', 0)}\\n"
-            f"Open TCP ports: {', '.join(map(str, summary.get('open_tcp_ports', []))) or 'None in checked list'}\\n"
+            f"Target: [bold]{data.get('scope', {}).get('active_target', data.get('target'))}[/bold]\n"
+            f"Resolved IPs: {', '.join(summary.get('resolved_ips', [])) or 'None'}\n"
+            f"Passive subdomain candidates: {summary.get('subdomain_candidates', 0)}\n"
+            f"Open TCP ports: {', '.join(map(str, summary.get('open_tcp_ports', []))) or 'None in checked list'}\n"
             f"Findings: {summary.get('findings_total', len(data.get('findings', [])))}",
             title="Target overview", border_style="bright_cyan"
         ))
@@ -98,7 +98,7 @@ def _render_result(data: dict, report_path: str):
             console.print(dns_table)
         subdomains = data.get("evidence", {}).get("subdomains", [])
         if subdomains:
-            console.print(Panel("\\n".join(subdomains[:80]), title="Passive subdomain candidates (CT logs)", border_style="dim"))
+            console.print(Panel("\n".join(subdomains[:80]), title="Passive subdomain candidates (CT logs)", border_style="dim"))
         tls_table = Table(title="TLS review", box=box.SIMPLE)
         tls_table.add_column("Port")
         tls_table.add_column("Protocol")
@@ -110,12 +110,13 @@ def _render_result(data: dict, report_path: str):
             console.print(tls_table)
         ssh = data.get("evidence", {}).get("ssh", {})
         if ssh:
-            console.print(Panel(f"SSH reachable: {ssh.get('reachable')}\\nBanner: {ssh.get('banner') or 'Not disclosed'}", title="SSH review", border_style="dim"))
+            console.print(Panel(f"SSH reachable: {ssh.get('reachable')}\nBanner: {ssh.get('banner') or 'Not disclosed'}", title="SSH review", border_style="dim"))
         table = Table(title="Ranked security findings", box=box.ROUNDED, expand=True)
         table.add_column("#", style="dim", width=4)
         table.add_column("Severity", width=10)
         table.add_column("Finding", style="bold")
-        table.add_column("Recommendation")\n        table.add_column("Evidence", overflow="fold")
+        table.add_column("Recommendation")
+        table.add_column("Evidence", overflow="fold")
         for i, item in enumerate(data.get("findings", []), 1):
             sev = item.get("severity", "INFO")
             color = {"CRITICAL":"red", "HIGH":"bright_red", "MEDIUM":"yellow", "LOW":"cyan"}.get(sev, "dim")
