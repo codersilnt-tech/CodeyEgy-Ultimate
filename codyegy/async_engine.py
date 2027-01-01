@@ -62,6 +62,7 @@ class AsyncResponse:
     headers: dict[str, str]
     text: str
     elapsed_seconds: float
+    truncated: bool = False
 
 
 class AsyncHttpClient:
@@ -72,6 +73,8 @@ class AsyncHttpClient:
                  user_agent: str = "CodyEgy/4.3 (authorized defensive assessment)") -> None:
         if concurrency < 1 or concurrency > 20:
             raise ValueError("Concurrency must be between 1 and 20")
+        if max_response_bytes < 1:
+            raise ValueError("max_response_bytes must be positive")
         self.bucket = TokenBucket(rate=rate, capacity=max(1, concurrency))
         self.concurrency = concurrency
         self.timeout = timeout
@@ -107,15 +110,29 @@ class AsyncHttpClient:
         async with self._semaphore:
             await self.bucket.acquire()
             started = time.monotonic()
-            response = await self._client.get(url, headers=headers)
-            await self.bucket.throttle(response.status_code)
-            if response.status_code < 400:
-                await self.bucket.recover()
-            body = response.content[:self.max_response_bytes]
-            return AsyncResponse(
-                status_code=response.status_code,
-                url=str(response.url),
-                headers=dict(response.headers),
-                text=body.decode(response.encoding or "utf-8", "replace"),
-                elapsed_seconds=round(time.monotonic() - started, 4),
-            )
+            async with self._client.stream("GET", url, headers=headers) as response:
+                chunks = []
+                size = 0
+                truncated = False
+                async for chunk in response.aiter_bytes():
+                    remaining = self.max_response_bytes - size
+                    if remaining <= 0:
+                        truncated = True
+                        break
+                    chunks.append(chunk[:remaining])
+                    size += min(len(chunk), remaining)
+                    if len(chunk) > remaining:
+                        truncated = True
+                        break
+                await self.bucket.throttle(response.status_code)
+                if response.status_code < 400:
+                    await self.bucket.recover()
+                body = b"".join(chunks)
+                return AsyncResponse(
+                    status_code=response.status_code,
+                    url=str(response.url),
+                    headers=dict(response.headers),
+                    text=body.decode(response.encoding or "utf-8", "replace"),
+                    elapsed_seconds=round(time.monotonic() - started, 4),
+                    truncated=truncated,
+                )
