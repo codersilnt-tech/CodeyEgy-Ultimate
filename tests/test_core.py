@@ -55,7 +55,8 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["severity"], "MEDIUM")
         self.assertEqual(result["findings"][0]["title"], "Open TCP port 3306 (MySQL)")
 
-    def test_username_sources_include_100_public_platform_queries(self):
+    @patch("codyegy.core._github_username_check", return_value={"provider": "GitHub", "status": "mocked"})
+    def test_username_sources_include_100_public_platform_queries(self, _github):
         result = osint_lookup("username", "example_user")
         platform_names = {
             "Facebook", "Instagram", "TikTok", "Snapchat", "YouTube",
@@ -63,7 +64,7 @@ class CoreTests(unittest.TestCase):
         }
         names = {source["name"] for source in result["sources"]}
         self.assertTrue(platform_names.issubset(names))
-        self.assertGreaterEqual(len(result["sources"]), 100)
+        self.assertEqual(result["public_platform_catalog_count"], 100)\n        self.assertGreaterEqual(len(result["sources"]), 100)
         self.assertTrue(all(source["status"] == "not_checked" for source in result["sources"]))
 
     def test_normalize_url_adds_https(self):
