@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from codyegy.advanced import _load_scope, run_advanced_audit
+from codyegy.advanced import _load_scope, run_advanced_audit, discover_api_descriptions
 
 
 class AdvancedAuditTests(unittest.TestCase):
