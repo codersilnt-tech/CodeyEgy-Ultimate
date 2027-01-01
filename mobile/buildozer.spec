@@ -13,7 +13,6 @@ android.permissions = INTERNET
 android.api = 35
 android.minapi = 23
 android.archs = arm64-v8a
-android.ndk = 25b
 android.accept_sdk_license = True
 
 [buildozer]
