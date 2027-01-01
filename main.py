@@ -100,7 +100,8 @@ class CodyEgyApp(App):
             result = "\n".join(lines)
             Clock.schedule_once(lambda _dt: self._finish(result), 0)
         except Exception as exc:
-            Clock.schedule_once(lambda _dt: self._finish("Error: " + str(exc)), 0)
+            message = "Error: " + str(exc)
+            Clock.schedule_once(lambda _dt, result=message: self._finish(result), 0)
 
     def _finish(self, result):
         self.output.text = result
