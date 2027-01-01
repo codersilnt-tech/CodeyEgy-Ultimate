@@ -24,7 +24,7 @@ The visual identity is the glowing blue wolf and the **coder4silnt** signature. 
 - **Bounded authorized surface assessment:** DNS/IP inventory, passive Certificate Transparency subdomain candidates, 25 common TCP port checks, HTTP headers/cookies, TLS certificate/protocol review, and SSH reachability/banner review.
 - **Advanced optional toolchain:** explicitly selected Nmap, testssl.sh, WhatWeb, Nuclei with curated HTTP tags, and OWASP ZAP Baseline. Tools must already be installed.
 - **Public-source OSINT:** curated search sources for usernames, email addresses, and phone numbers; live public GitHub username check; optional Have I Been Pwned lookup with your own API key; optional phone numbering-plan metadata.
-- **Image intelligence:** local SHA-256, optional Pillow EXIF/dimensions and perceptual hash, optional local Tesseract OCR, and official manual reverse-image search entry points (Google Lens, Bing Visual Search, TinEye and Yandex). Images are not uploaded automatically.\n- **Domain/IP intelligence:** DNS resolution and public RDAP registration context, with private IP lookups kept local.\n- **Exposure checks:** optional Have I Been Pwned email breach lookup with an explicit confirmation flag and the user's own API key.\n- **Local reporting:** severity-ranked findings, evidence, remediation guidance, JSON reports, and report browsing.
+- **Image intelligence:** local SHA-256, optional Pillow EXIF/dimensions and perceptual hash, optional local Tesseract OCR, and official manual reverse-image search entry points (Google Lens, Bing Visual Search, TinEye and Yandex). Images are not uploaded automatically.\n- **Domain/IP intelligence:** DNS resolution and public RDAP registration context, with private IP lookups kept local.\n- **Exposure checks:** optional Have I Been Pwned email breach lookup with an explicit confirmation flag and the user's own API key.\n- **Local reporting:** JSON reports plus self-contained escaped HTML export via `codyegy report-html reports/report.json`.
 - **Three interfaces:** interactive terminal UI for Termux/Linux/Debian, Linux desktop GUI, and Kivy GUI through Termux:X11/Debian.
 
 ## Quick start — Termux
@@ -99,7 +99,7 @@ codyegy --help
 codyegy methodology
 codyegy username example_user
 codyegy email test@example.com
-codyegy phone +201000000000\ncodyegy image ./photo.jpg --ocr\ncodyegy image-search ./photo.jpg\ncodyegy domain example.org\ncodyegy ip 8.8.8.8\ncodyegy exposure you@example.org --allow-external
+codyegy phone +201000000000\ncodyegy image ./photo.jpg --ocr\ncodyegy image-search ./photo.jpg\ncodyegy domain example.org\ncodyegy ip 8.8.8.8\ncodyegy exposure you@example.org --allow-external\ncodyegy report-html reports/report.json
 codyegy scan https://your-authorized-domain.example --authorized
 ~~~
 
