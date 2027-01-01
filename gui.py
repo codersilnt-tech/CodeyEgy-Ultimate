@@ -165,6 +165,10 @@ class CodyEgyWindow(QMainWindow):
             f"Candidate names: {', '.join(evidence.get('subdomains', [])[:80]) or 'None'}",
             f"HTTP status: {evidence.get('http', {}).get('status', 'Not available')}",
             f"Server header: {evidence.get('http', {}).get('server_header', 'Not disclosed')}",
+            f"Technology hints: {json.dumps(evidence.get('web_recon', {}).get('technology_hints', {}), ensure_ascii=False)}",
+            f"JavaScript references: {len(evidence.get('web_recon', {}).get('javascript_references', []))}",
+            f"Sensitive path status checks: {len(evidence.get('web_recon', {}).get('sensitive_path_status', []))}",
+            f"CORS allow-origin: {evidence.get('web_recon', {}).get('cors', {}).get('allow_origin', 'Not observed')}",
             "",
             "OPEN TCP PORTS / SERVICES",
         ]
