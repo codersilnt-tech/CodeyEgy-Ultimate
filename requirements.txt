@@ -1,3 +1,4 @@
+rich>=13.7,<15
 # Core CLI uses only the Python standard library.
 # Optional desktop GUI dependency:
 PySide6>=6.6; platform_system != "Android"
