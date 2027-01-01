@@ -6,7 +6,7 @@ source.dir = ..
 source.include_exts = py,kv,json,md
 source.exclude_dirs = .git,.venv,venv,tests,reports,__pycache__
 version = 4.0.0
-requirements = python3,kivy,phonenumbers
+requirements = python3==3.12.9,hostpython3==3.12.9,kivy,phonenumbers
 orientation = portrait
 fullscreen = 0
 android.permissions = INTERNET
@@ -18,3 +18,4 @@ android.accept_sdk_license = True
 [buildozer]
 log_level = 2
 warn_on_root = 1
+p4a.branch = master
