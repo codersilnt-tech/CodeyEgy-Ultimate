@@ -36,7 +36,7 @@ CodyEgy is a Python toolkit with a Termux/Linux CLI, a PySide6 desktop GUI, JSON
 ```bash
 pkg update && pkg upgrade -y
 pkg install python git -y
-git clone https://github.com/YOUR_GITHUB_USERNAME/CodyEgy.git
+git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
 cd CodyEgy
 python codyegy.py --help
 ```
@@ -54,6 +54,12 @@ Website configuration review (only a site you own or are explicitly authorized t
 ```bash
 python codyegy.py scan https://your-authorized-domain.example --authorized
 ```
+
+## Android APK (initial build foundation)
+
+The Kivy Android interface shares the existing `codyegy.core` engine. Build instructions
+and the GitHub Actions artifact workflow are documented in [mobile/README.md](mobile/README.md).
+A debug APK is produced by CI only after a successful Android build; no prebuilt APK is committed.
 
 ## Desktop GUI
 
