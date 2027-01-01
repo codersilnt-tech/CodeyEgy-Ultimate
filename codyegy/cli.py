@@ -11,6 +11,10 @@ def show(data):
         print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
         print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
         print("Passive subdomain candidates:", summary.get("subdomain_candidates", 0))
+        print("Candidate names:", ", ".join(data.get("evidence", {}).get("subdomains", [])[:30]) or "None")
+        http = data.get("evidence", {}).get("http", {})
+        print("HTTP status:", http.get("status", "Not available"))
+        print("Server header:", http.get("server_header", "Not disclosed"))
         print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
         print("\n--- OPEN PORTS / SERVICES ---")
         for port in data.get("evidence", {}).get("port_scan", []):
