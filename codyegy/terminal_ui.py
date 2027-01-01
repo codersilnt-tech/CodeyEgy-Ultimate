@@ -53,6 +53,8 @@ def _render_result(data: dict, report_path: str):
             print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
             print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
             print("Subdomain candidates:", summary.get("subdomain_candidates", 0))
+            print("Candidate names:", ", ".join(data.get("evidence", {}).get("subdomains", [])[:30]) or "None")
+            print("HTTP status:", data.get("evidence", {}).get("http", {}).get("status", "Not available"))
             print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
             print("\nPORT / SERVICE INVENTORY")
             for item in data.get("evidence", {}).get("port_scan", []):
@@ -76,6 +78,9 @@ def _render_result(data: dict, report_path: str):
             f"Resolved IPs: {', '.join(summary.get('resolved_ips', [])) or 'None'}\n"
             f"Passive subdomain candidates: {summary.get('subdomain_candidates', 0)}\n"
             f"Open TCP ports: {', '.join(map(str, summary.get('open_tcp_ports', []))) or 'None in checked list'}\n"
+            f"HTTP status: {data.get('evidence', {}).get('http', {}).get('status', 'Not available')}\\n"
+            f"Server header: {data.get('evidence', {}).get('http', {}).get('server_header', 'Not disclosed')}\\n"
+            f"Severity counts: {summary.get('severity_counts', {})}\\n"
             f"Findings: {summary.get('findings_total', len(data.get('findings', [])))}",
             title="Target overview", border_style="bright_cyan"
         ))
