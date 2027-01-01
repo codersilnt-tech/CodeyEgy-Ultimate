@@ -142,6 +142,15 @@ export SERPER_API_KEY='YOUR_SERPER_KEY'
 
 Keys are read from environment variables and are never written into reports. Do not commit keys to GitHub. Public search results are leads only and do not establish identity or account ownership. Provider documentation: [Tavily keyless mode](https://tavilyai.mintlify.app/documentation/keyless), [Tavily pricing](https://www.tavily.com/pricing), [Exa pricing](https://exa.ai/pricing/), [Serper](https://serper.dev/).
 
+
+## Android APK build
+
+The Kivy interface can be packaged as an Android debug APK with Buildozer. The repository includes `buildozer.spec` and a GitHub Actions workflow. Open **Actions → Android APK → Run workflow** to build an unsigned debug APK, then download the `codyegy-android-debug-apk` artifact from the completed run. A tagged push beginning with `v` also triggers this build. The debug APK is for testing; a Play Store or production release requires a separately managed signing key and release configuration.
+
+## Python packages
+
+GitHub Actions builds a wheel and source distribution and publishes them as a downloadable workflow artifact. Termux and Linux can also install directly from the repository with `python -m pip install .` (Termux) or `python -m pip install -e .` (Linux development install).
+
 ## Optional email exposure lookup
 
 Get an API key directly from Have I Been Pwned and keep it private:
