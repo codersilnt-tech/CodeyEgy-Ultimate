@@ -124,7 +124,7 @@ class CodyEgyApp(App):
             listing.add_widget(Label(text="No saved reports yet.", size_hint_y=None, height=dp(42)))
         for path in files[:100]:
             item = Button(text=path.name, size_hint_y=None, height=dp(44))
-            item.bind(on_release=lambda _item, selected=path, popup_ref=None:
+            item.bind(on_release=lambda _item, selected=path:
                       self.open_saved_report(selected))
             listing.add_widget(item)
         scroll.add_widget(listing)
