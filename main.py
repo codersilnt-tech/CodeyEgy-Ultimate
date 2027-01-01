@@ -2,6 +2,7 @@
 """CodyEgy Android UI. Uses the shared codyegy core; no exploit functionality."""
 from __future__ import annotations
 
+import json
 import threading
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.checkbox import CheckBox
 from kivy.uix.label import Label
+from kivy.uix.popup import Popup
+from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 
@@ -20,6 +23,7 @@ from codyegy.core import assess_website, osint_lookup, save_report
 class CodyEgyApp(App):
     def build(self):
         self.title = "CodyEgy Ultimate 4.0 | coder4silnt"
+        self.report_dir = Path(self.user_data_dir) / "reports"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
         self.root_box.add_widget(Label(text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.0[/b]\nSecurity Assessment • Public OSINT",
                                        markup=True, size_hint_y=None, height=dp(96),
@@ -40,9 +44,14 @@ class CodyEgyApp(App):
         self.auth_row.add_widget(Label(text="I own this site or have written permission to assess it.",
                                        halign="left", valign="middle"))
         self.root_box.add_widget(self.auth_row)
-        self.run_button = Button(text="Run assessment", size_hint_y=None, height=dp(50))
+        action_row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
+        self.run_button = Button(text="Run assessment")
         self.run_button.bind(on_release=self.run_task)
-        self.root_box.add_widget(self.run_button)
+        self.reports_button = Button(text="Saved reports")
+        self.reports_button.bind(on_release=self.show_reports)
+        action_row.add_widget(self.run_button)
+        action_row.add_widget(self.reports_button)
+        self.root_box.add_widget(action_row)
         self.status = Label(text="Ready", size_hint_y=None, height=dp(32))
         self.root_box.add_widget(self.status)
         self.output = TextInput(readonly=True, multiline=True, hint_text="Results will appear here.")
@@ -72,7 +81,7 @@ class CodyEgyApp(App):
         self.run_button.disabled = True
         self.status.text = "Working…"
         kind = self.kind.text
-        self.report_dir = Path(self.user_data_dir) / "reports"
+        self.report_dir.mkdir(parents=True, exist_ok=True)
         worker = threading.Thread(target=self._worker, args=(website, value, kind), daemon=True)
         worker.start()
 
@@ -102,6 +111,38 @@ class CodyEgyApp(App):
         except Exception as exc:
             message = "Error: " + str(exc)
             Clock.schedule_once(lambda _dt, result=message: self._finish(result), 0)
+
+    def show_reports(self, _button):
+        self.report_dir.mkdir(parents=True, exist_ok=True)
+        files = sorted(self.report_dir.glob("*.json"),
+                       key=lambda path: path.stat().st_mtime, reverse=True)
+        content = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(8))
+        scroll = ScrollView()
+        listing = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None)
+        listing.bind(minimum_height=listing.setter("height"))
+        if not files:
+            listing.add_widget(Label(text="No saved reports yet.", size_hint_y=None, height=dp(42)))
+        for path in files[:100]:
+            item = Button(text=path.name, size_hint_y=None, height=dp(44))
+            item.bind(on_release=lambda _item, selected=path, popup_ref=None:
+                      self.open_saved_report(selected))
+            listing.add_widget(item)
+        scroll.add_widget(listing)
+        content.add_widget(scroll)
+        close = Button(text="Close", size_hint_y=None, height=dp(44))
+        content.add_widget(close)
+        popup = Popup(title="CodyEgy • Saved reports", content=content,
+                      size_hint=(0.92, 0.82), auto_dismiss=True)
+        close.bind(on_release=popup.dismiss)
+        popup.open()
+
+    def open_saved_report(self, path):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.output.text = json.dumps(data, indent=2, ensure_ascii=False)
+            self.status.text = "Report loaded: " + path.name
+        except (OSError, json.JSONDecodeError) as exc:
+            self.status.text = "Could not open report: " + str(exc)
 
     def _finish(self, result):
         self.output.text = result
