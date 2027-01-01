@@ -274,11 +274,12 @@ def assess_website(raw_url: str, authorized: bool = False):
         ))
 
     # TLS review on the URL port and common HTTPS alternate port, only when TCP is open.
-    tls_ports = sorted({parsed.port or (443 if parsed.scheme == "https" else 0), 443, 8443} - {0})
     open_set = {item["port"] for item in open_ports}
-    for tls_port in tls_ports:
-        if tls_port not in open_set and tls_port != (parsed.port or 443):
-            continue
+    tls_ports = set()
+    if parsed.scheme == "https":
+        tls_ports.add(parsed.port or 443)
+    tls_ports.update(open_set.intersection({443, 8443}))
+    for tls_port in sorted(tls_ports):
         try:
             tls_data = _inspect_tls(host, tls_port)
             evidence["tls"][str(tls_port)] = tls_data
