@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from codyegy.core import assess_website, osint_lookup, save_report
+from codyegy.intelligence import image_intelligence, image_search_sources, domain_intelligence, ip_intelligence
 
 APP_DIR = Path(__file__).resolve().parent
 REPORT_DIR = APP_DIR / "reports"
@@ -112,7 +113,7 @@ class CodyEgyWindow(QMainWindow):
         tab = QWidget(); lay = QVBoxLayout(tab); lay.setContentsMargins(16,16,16,16); lay.setSpacing(12)
         lay.addWidget(QLabel("Public-source OSINT", objectName="Section"))
         lay.addWidget(QLabel("Generate search links for information that is publicly indexed. Results are not automatically verified."))
-        row = QHBoxLayout(); self.kind = QComboBox(); self.kind.addItems(["username", "email", "phone"]); self.query = QLineEdit(); self.query.setPlaceholderText("Enter a username, email address or international phone number"); row.addWidget(self.kind); row.addWidget(self.query, 1); lay.addLayout(row)
+        row = QHBoxLayout(); self.kind = QComboBox(); self.kind.addItems(["username", "email", "phone", "image", "image-search", "domain", "ip"]); self.query = QLineEdit(); self.query.setPlaceholderText("Username/email/phone, image file path, domain or IP address"); row.addWidget(self.kind); row.addWidget(self.query, 1); lay.addLayout(row)
         self.osint_btn = QPushButton("Generate search sources"); self.osint_btn.clicked.connect(self.run_osint); lay.addWidget(self.osint_btn)
         self.osint_output = QTextEdit(); self.osint_output.setReadOnly(True); self.osint_output.setPlaceholderText("Search sources will appear here..."); lay.addWidget(self.osint_output, 1)
         self.tabs.addTab(tab, "Public OSINT")
@@ -206,10 +207,25 @@ class CodyEgyWindow(QMainWindow):
         self.run_task(lambda: self._osint_job(kind, value), self.show_osint)
 
     def _osint_job(self, kind, value):
-        data = osint_lookup(kind, value); path = save_report(data, str(REPORT_DIR)); return data, path
+        if kind == "image":
+            data = image_intelligence(value)
+        elif kind == "image-search":
+            data = image_search_sources(value)
+        elif kind == "domain":
+            data = domain_intelligence(value)
+        elif kind == "ip":
+            data = ip_intelligence(value)
+        else:
+            data = osint_lookup(kind, value)
+        path = save_report(data, str(REPORT_DIR)); return data, path
 
     def show_osint(self, result):
-        data, path = result; lines = [f"Type: {data['type']}", f"Query: {data['query']}", f"Report: {path}", "", "PUBLIC SEARCH SOURCES"]
+        data, path = result
+        if "sources" not in data:
+            self.osint_output.setPlainText(json.dumps({"report": path, **data}, indent=2, ensure_ascii=False))
+            self.refresh_reports()
+            return
+        lines = [f"Type: {data['type']}", f"Query: {data['query']}", f"Report: {path}", "", "PUBLIC SEARCH SOURCES"]
         for source in data["sources"]: lines.append(f"{source['name']}: {source['url']}")
         if data.get("provider_checks"):
             lines += ["", "LIVE PROVIDER CHECKS"]
