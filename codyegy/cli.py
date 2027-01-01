@@ -3,7 +3,7 @@ import argparse
 import json
 from .core import assess_website, osint_lookup, save_report
 from .intelligence import (image_intelligence, image_search_sources, domain_intelligence,
-                          ip_intelligence, email_exposure)
+                          ip_intelligence, email_exposure, export_html_report)
 
 def show(data):
     print(json.dumps(data, indent=2, ensure_ascii=False))
@@ -41,6 +41,9 @@ def main():
     exposure.add_argument("email")
     exposure.add_argument("--allow-external", action="store_true",
                           help="Confirm sending this email address to Have I Been Pwned")
+    html_report = sub.add_parser("report-html", help="Export a saved JSON report as standalone HTML")
+    html_report.add_argument("json_path")
+    html_report.add_argument("--output")
     args = parser.parse_args()
     if not args.command:
         from .terminal_ui import interactive_menu
@@ -78,6 +81,9 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = ip_intelligence(args.value)
     elif args.command == "exposure":
         data = email_exposure(args.email, allow_external=args.allow_external)
+    elif args.command == "report-html":
+        print("[+] HTML report:", export_html_report(args.json_path, args.output))
+        return
     else:
         allow_search = True
         if args.command in ("email", "phone"):
