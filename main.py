@@ -24,7 +24,7 @@ from codyegy.core import assess_website, osint_lookup, save_report
 
 class CodyEgyApp(App):
     def build(self):
-        self.title = "CodyEgy Ultimate 4.0 | coder4silnt"
+        self.title = "CodyEgy Ultimate 4.1 | coder4silnt"
         Window.clearcolor = (0.025, 0.045, 0.075, 1)
         self.report_dir = Path(self.user_data_dir) / "reports"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(10))
@@ -33,7 +33,7 @@ class CodyEgyApp(App):
             self._background = Rectangle(pos=self.root_box.pos, size=self.root_box.size)
         self.root_box.bind(pos=self._sync_background, size=self._sync_background)
         brand = Label(
-            text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.0[/b]\n[size=13sp]SECURITY ASSESSMENT  •  PUBLIC OSINT[/size]",
+            text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.1[/b]\n[size=13sp]SECURITY ASSESSMENT  •  PUBLIC OSINT[/size]",
             markup=True, size_hint_y=None, height=dp(108), font_size="20sp",
             color=(0.28, 0.84, 1, 1), halign="center", valign="middle",
         )
