@@ -6,8 +6,44 @@ from .intelligence import (image_intelligence, image_search_sources, domain_inte
                           ip_intelligence, email_exposure, export_html_report)
 
 def show(data):
-    print(json.dumps(data, indent=2, ensure_ascii=False))
-    print("\nLimitations:")
+    if "findings" in data:
+        summary = data.get("summary", {})
+        print("\\n=== CODYEGY AUTHORIZED SURFACE ASSESSMENT ===")
+        print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
+        print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
+        print("Passive subdomain candidates:", summary.get("subdomain_candidates", 0))
+        print("Candidate names:", ", ".join(data.get("evidence", {}).get("subdomains", [])[:30]) or "None")
+        http = data.get("evidence", {}).get("http", {})
+        print("HTTP status:", http.get("status", "Not available"))
+        print("Server header:", http.get("server_header", "Not disclosed"))
+        print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
+        recon = data.get("evidence", {}).get("web_recon", {})
+        print("Technology hints:", json.dumps(recon.get("technology_hints", {}), ensure_ascii=False))
+        print("JavaScript references:", len(recon.get("javascript_references", [])))
+        print("Sensitive-path status checks:", len(recon.get("sensitive_path_status", [])))
+        print("CORS observation:", recon.get("cors", {}).get("allow_origin", "Not observed"))
+        print("\\n--- OPEN PORTS / SERVICES ---")
+        for port in data.get("evidence", {}).get("port_scan", []):
+            if port.get("state") == "open":
+                print(f"{port['port']:>5}/tcp  OPEN  {port['service']}  {port.get('banner') or ''}")
+        for port, tls in data.get("evidence", {}).get("tls", {}).items():
+            print(f"TLS {port}: {tls.get('protocol', 'unverified')} | {tls.get('cipher', '-')} | expires in {tls.get('days_remaining', '-')} days")
+        ssh = data.get("evidence", {}).get("ssh", {})
+        if ssh:
+            print("SSH:", ssh.get("banner") or "reachable; banner not disclosed")
+        print("\\n--- RANKED FINDINGS ---")
+        for i, item in enumerate(data["findings"], 1):
+            print(f"{i}. [{item['severity']}] {item['title']}")
+            print(f"   {item['description']}")
+            print(f"   Recommendation: {item['recommendation']}")
+            if item.get("evidence"):
+                print("   Evidence:", json.dumps(item["evidence"], ensure_ascii=False))
+        if not data["findings"]:
+            print("No findings from the checks performed.")
+        print("Severity totals:", summary.get("severity_counts", {}))
+    else:
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+    print("\\nLimitations:")
     for item in data.get("limitations", []):
         print(f"- {item}")
 
