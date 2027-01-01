@@ -8,6 +8,8 @@ from pathlib import Path
 
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.core.window import Window
+from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -23,20 +25,35 @@ from codyegy.core import assess_website, osint_lookup, save_report
 class CodyEgyApp(App):
     def build(self):
         self.title = "CodyEgy Ultimate 4.0 | coder4silnt"
+        Window.clearcolor = (0.025, 0.045, 0.075, 1)
         self.report_dir = Path(self.user_data_dir) / "reports"
-        self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
-        self.root_box.add_widget(Label(text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.0[/b]\nSecurity Assessment • Public OSINT",
-                                       markup=True, size_hint_y=None, height=dp(96),
-                                       color=(0.25, 0.82, 1, 1)))
+        self.root_box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(10))
+        with self.root_box.canvas.before:
+            Color(0.025, 0.045, 0.075, 1)
+            self._background = Rectangle(pos=self.root_box.pos, size=self.root_box.size)
+        self.root_box.bind(pos=self._sync_background, size=self._sync_background)
+        brand = Label(
+            text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.0[/b]\n[size=13sp]SECURITY ASSESSMENT  •  PUBLIC OSINT[/size]",
+            markup=True, size_hint_y=None, height=dp(108), font_size="20sp",
+            color=(0.28, 0.84, 1, 1), halign="center", valign="middle",
+        )
+        brand.bind(size=lambda widget, value: setattr(widget, "text_size", value))
+        self.root_box.add_widget(brand)
         self.mode = Spinner(text="Website assessment", values=("Website assessment", "Public OSINT"),
-                            size_hint_y=None, height=dp(48))
+                            size_hint_y=None, height=dp(48), background_normal="",
+                            background_color=(0.07, 0.16, 0.25, 1), color=(0.9, 0.96, 1, 1))
         self.mode.bind(text=self._mode_changed)
         self.root_box.add_widget(self.mode)
         self.query = TextInput(hint_text="https://your-authorized-domain.example",
-                               multiline=False, size_hint_y=None, height=dp(48))
+                               multiline=False, size_hint_y=None, height=dp(48),
+                               background_normal="", background_active="",
+                               background_color=(0.055, 0.105, 0.17, 1),
+                               foreground_color=(0.92, 0.96, 1, 1),
+                               cursor_color=(0.28, 0.84, 1, 1), padding=(dp(12), dp(12)))
         self.root_box.add_widget(self.query)
         self.kind = Spinner(text="username", values=("username", "email", "phone"),
-                            size_hint_y=None, height=dp(44))
+                            size_hint_y=None, height=dp(44), background_normal="",
+                            background_color=(0.07, 0.16, 0.25, 1), color=(0.9, 0.96, 1, 1))
         self.root_box.add_widget(self.kind)
         self.auth_row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
         self.auth = CheckBox(size_hint=(None, 1), width=dp(44))
@@ -45,19 +62,32 @@ class CodyEgyApp(App):
                                        halign="left", valign="middle"))
         self.root_box.add_widget(self.auth_row)
         action_row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(8))
-        self.run_button = Button(text="Run assessment")
+        self.run_button = Button(text="Run assessment", background_normal="",
+                                 background_color=(0.02, 0.48, 0.68, 1),
+                                 color=(1, 1, 1, 1), bold=True)
         self.run_button.bind(on_release=self.run_task)
-        self.reports_button = Button(text="Saved reports")
+        self.reports_button = Button(text="Saved reports", background_normal="",
+                                     background_color=(0.12, 0.22, 0.34, 1),
+                                     color=(0.86, 0.93, 1, 1), bold=True)
         self.reports_button.bind(on_release=self.show_reports)
         action_row.add_widget(self.run_button)
         action_row.add_widget(self.reports_button)
         self.root_box.add_widget(action_row)
-        self.status = Label(text="Ready", size_hint_y=None, height=dp(32))
+        self.status = Label(text="● READY", size_hint_y=None, height=dp(32),
+                            color=(0.35, 0.86, 0.68, 1), bold=True)
         self.root_box.add_widget(self.status)
-        self.output = TextInput(readonly=True, multiline=True, hint_text="Results will appear here.")
+        self.output = TextInput(readonly=True, multiline=True, hint_text="Results will appear here.",
+                                background_normal="", background_active="",
+                                background_color=(0.045, 0.085, 0.14, 1),
+                                foreground_color=(0.82, 0.9, 0.98, 1),
+                                cursor_color=(0.28, 0.84, 1, 1), padding=(dp(12), dp(12)))
         self.root_box.add_widget(self.output)
         self._mode_changed(self.mode, self.mode.text)
         return self.root_box
+
+    def _sync_background(self, widget, _value):
+        self._background.pos = widget.pos
+        self._background.size = widget.size
 
     def _mode_changed(self, _spinner, value):
         website = value == "Website assessment"
