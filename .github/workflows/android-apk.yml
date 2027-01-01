@@ -49,6 +49,7 @@ jobs:
         # optional grp extension explicitly; CodyEgy does not depend on it.
         env:
           ac_cv_func_getgrgid: "no"
+          ac_cv_header_grp_h: "no"
           ac_cv_func_getgrgid_r: "no"
           ac_cv_func_getgrent: "no"
           ac_cv_func_setgrent: "no"
