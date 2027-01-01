@@ -176,7 +176,7 @@ def run_advanced_audit(raw_url: str, scope_file: str | Path, tools: list[str],
             result = {"tool": name, "status": "execution_error", "error": str(exc)}
         results.append(result)
 
-    report = {
+    api_inventory = discover_api_descriptions(raw_url) if api_discovery else None\n\n    report = {
         "project": "CodyEgy", "assessment_type": "authorized_opt_in_toolchain",
         "target": host, "profile": profile, "scope_file": str(scope_file),
         "selected_tools": selected, "results": results,\n        "api_inventory": api_inventory,
