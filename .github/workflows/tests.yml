@@ -34,7 +34,18 @@ jobs:
         run: python -m pip install -e ".[desktop,osint]"
       - name: Compile all application entry points
         run: python -m compileall -q codyegy.py codyegy gui.py main.py
-      - name: Smoke-test Linux desktop GUI imports
+      - name: Smoke-test Linux desktop GUI
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -c "import gui; print('CodyEgy Linux GUI import OK')"
+        run: |
+          python - <<'PY'
+          from PySide6.QtWidgets import QApplication
+          from gui import CodyEgyWindow
+
+          app = QApplication([])
+          window = CodyEgyWindow()
+          assert window.tabs.count() == 3
+          assert "CodyEgy" in window.windowTitle()
+          window.close()
+          print("CodyEgy Linux desktop window smoke test passed.")
+          PY
