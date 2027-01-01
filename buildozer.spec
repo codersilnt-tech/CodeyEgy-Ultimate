@@ -10,7 +10,9 @@ requirements = python3,kivy,rich,phonenumbers,pillow
 orientation = portrait
 fullscreen = 0
 android.permissions = INTERNET
-android.sdk_path = /usr/local/lib/android/sdk\nandroid.skip_update = True\nandroid.api = 35
+android.sdk_path = /usr/local/lib/android/sdk
+android.skip_update = True
+android.api = 35
 android.minapi = 23
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
