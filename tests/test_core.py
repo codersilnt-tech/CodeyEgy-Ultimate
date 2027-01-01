@@ -31,6 +31,14 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_url("ftp://example.org/file")
 
+    def test_normalize_url_rejects_invalid_port(self):
+        with self.assertRaises(ValueError):
+            normalize_url("https://example.org:99999")
+
+    def test_normalize_url_rejects_unsupported_scheme(self):
+        with self.assertRaises(ValueError):
+            normalize_url("ftp://example.org/file")
+
     def test_redact_url_hides_query_values(self):
         redacted = redact_url("https://example.org/?token=secret&key=private")
         self.assertIn("token=REDACTED", redacted)
@@ -62,6 +70,19 @@ class CoreTests(unittest.TestCase):
     def test_phone_validation(self):
         result = osint_lookup("phone", "+201000000000")
         self.assertEqual(result["type"], "phone")
+
+    def test_osint_rejects_invalid_inputs(self):
+        for kind, value in (("username", "bad name"), ("email", "not-an-email"),
+                            ("phone", "123"), ("unsupported", "value")):
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                osint_lookup(kind, value)
+
+    def test_save_report_writes_valid_json(self):
+        payload = {"type": "username", "query": "sample_user"}
+        with tempfile.TemporaryDirectory() as folder:
+            saved = Path(save_report(payload, folder))
+            self.assertTrue(saved.is_file())
+            self.assertEqual(json.loads(saved.read_text(encoding="utf-8")), payload)
         self.assertEqual(result["query"], "+201000000000")
 
     def test_phone_rejects_short_input(self):
