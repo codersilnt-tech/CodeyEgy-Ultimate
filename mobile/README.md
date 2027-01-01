@@ -14,12 +14,12 @@ buildozer android debug
 ```
 
 The first build downloads Android SDK/NDK components and can take considerable
-time. The debug APK is written under `mobile/bin/`.
+time. The current CI configuration builds an ARM64 debug APK using Android NDK 25b (selected to avoid a CPython `grp` build incompatibility in newer NDK releases). The debug APK is written under `mobile/bin/`.
 
 ## Build on GitHub
 
 The **Android APK** workflow runs on pushes to
-`feature/android-apk-foundation` and `feature/coder4silnt-wolf-ui` when the
+``main`, `feature/android-apk-foundation`, and `feature/coder4silnt-wolf-ui` when the
 Android app, shared core, or build configuration changes. It can also be started
 manually from the Actions tab. Download `codyegy-android-debug` from a
 successful run.
