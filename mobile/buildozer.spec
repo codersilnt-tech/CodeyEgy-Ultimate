@@ -1,0 +1,22 @@
+[app]
+title = CodyEgy Ultimate
+package.name = codyegy
+package.domain = tech.codersilnt
+source.dir = ..
+source.include_exts = py,kv,json,md
+source.exclude_dirs = .git,.venv,venv,tests,reports,__pycache__
+version = 3.2.0
+requirements = python3,kivy,phonenumbers
+orientation = portrait
+fullscreen = 0
+
+[buildozer]
+log_level = 2
+warn_on_root = 1
+
+[app]
+android.permissions = INTERNET
+android.api = 35
+android.minapi = 23
+android.archs = arm64-v8a, armeabi-v7a
+android.accept_sdk_license = True
