@@ -143,21 +143,22 @@ def _render_result(data: dict, report_path: str):
         console.print(table)
         console.print(Panel("\n".join(data.get("limitations", [])) or "No additional limitations.", title="Scope & limitations", border_style="dim"))
     else:
-        table = Table(title="Public search sources", box=box.ROUNDED, expand=True)
-        table.add_column("Source", style="cyan")
+        table = Table(title="Unqueried search links (leads only)", box=box.ROUNDED, expand=True)
+        table.add_column("Platform", style="cyan")
         table.add_column("Status", style="yellow")
-        table.add_column("URL", overflow="fold")
+        table.add_column("Search URL", overflow="fold")
         for item in data.get("sources", []):
-            table.add_row(item.get("name", ""), item.get("status", "not_checked"), item.get("url", ""))
+            table.add_row(item.get("name", ""), "link_only_not_checked", item.get("url", ""))
         console.print(table)
         search = data.get('public_web_search', {})
-        console.print('[bold]Web search:[/bold] ' + str(search.get('provider')) + ' — ' + str(search.get('status')))
-        if search.get('successful_searches') is not None:
-            console.print('Free searches used: ' + str(search.get('successful_searches')) + '/' + str(search.get('free_limit')))
+        status_style = "green" if search.get("status") == "found" else "yellow"
+        console.print(f"[bold]Actual web search:[/bold] [{status_style}]{search.get('provider')} — {search.get('status')}[/{status_style}]")
         for item in search.get('results', [])[:8]:
             console.print('• ' + str(item.get('title') or item.get('url')) + ' — ' + str(item.get('url')))
             if item.get('snippet'): console.print('  ' + str(item['snippet']))
-        if search.get('detail'): console.print('[dim]' + str(search['detail']) + '[/dim]')
+        for attempt in search.get('attempts', []):
+            console.print(f"[dim]Fallback {attempt.get('provider')}: {attempt.get('status')}[/dim]")
+        if search.get('note'): console.print('[dim]' + str(search['note']) + '[/dim]')
         for check in data.get("provider_checks", []):
             console.print(f"[bold]Provider:[/bold] {check.get('provider')} — {check.get('status')}")
             if check.get("profile_url"): console.print(f"[link={check['profile_url']}]Profile: {check['profile_url']}[/link]")
