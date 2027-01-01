@@ -556,7 +556,72 @@ def _hibp_email_check(email: str):
         return {"provider": "Have I Been Pwned", "status": "lookup_failed", "detail": str(exc)}
 
 
-def osint_lookup(kind: str, value: str):
+def _public_web_search(kind, value):
+    import os
+    from pathlib import Path
+    keys = {
+        "Tavily": os.environ.get("TAVILY_API_KEY", "").strip(),
+        "Exa": os.environ.get("EXA_API_KEY", "").strip(),
+        "Serper": os.environ.get("SERPER_API_KEY", "").strip(),
+    }
+    provider = next((name for name in ("Tavily", "Exa", "Serper") if keys[name]), "Tavily")
+    mode = "keyed" if keys[provider] else "keyless"
+    state_dir = Path(os.environ.get("CODYEGY_CONFIG_DIR", str(Path.home() / ".config" / "codyegy")))
+    state_file = state_dir / "free_search_usage.json"
+    state = {"successful_searches": 0}
+    try:
+        state.update(json.loads(state_file.read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):
+        pass
+    if mode == "keyless" and state["successful_searches"] >= 20:
+        return {"provider": provider, "status": "free_quota_exhausted", "free_limit": 20, "results": []}
+    query = '"' + value + '"'
+    if provider == "Tavily":
+        body = {"query": query, "max_results": 8, "search_depth": "basic"}
+        headers = {"Content-Type": "application/json"}
+        if mode == "keyed":
+            headers["Authorization"] = "Bearer " + keys[provider]
+        else:
+            headers["X-Tavily-Access-Mode"] = "keyless"
+        url = "https://api.tavily.com/search"
+    elif provider == "Exa":
+        body = {"query": query, "type": "auto", "numResults": 8}
+        headers = {"Content-Type": "application/json", "x-api-key": keys[provider]}
+        url = "https://api.exa.ai/search"
+    else:
+        body = {"q": query, "num": 8}
+        headers = {"Content-Type": "application/json", "X-API-KEY": keys[provider]}
+        url = "https://google.serper.dev/search"
+    try:
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
+        with urllib.request.urlopen(req, timeout=18) as response:
+            data = json.loads(response.read(1500000).decode("utf-8", "replace"))
+        if provider == "Tavily":
+            rows = data.get("results", [])
+            results = [{"title": x.get("title"), "url": x.get("url"), "snippet": x.get("content")} for x in rows]
+        elif provider == "Exa":
+            rows = data.get("results", [])
+            results = [{"title": x.get("title"), "url": x.get("url"), "snippet": x.get("text")} for x in rows]
+        else:
+            rows = data.get("organic", [])
+            results = [{"title": x.get("title"), "url": x.get("link"), "snippet": x.get("snippet")} for x in rows]
+        if mode == "keyless":
+            state["successful_searches"] += 1
+            state_dir.mkdir(parents=True, exist_ok=True)
+            state_file.write_text(json.dumps(state), encoding="utf-8")
+        return {"provider": provider, "status": "found" if results else "no_public_result",
+                "mode": mode, "results": results, "result_count": len(results),
+                "successful_searches": state["successful_searches"] if mode == "keyless" else None,
+                "free_limit": 20 if mode == "keyless" else None,
+                "note": "Public search results do not prove identity or account ownership."}
+    except urllib.error.HTTPError as exc:
+        return {"provider": provider, "status": "rate_limited" if exc.code == 429 else "provider_error",
+                "http_status": exc.code, "results": []}
+    except Exception as exc:
+        return {"provider": provider, "status": "provider_error", "detail": type(exc).__name__, "results": []}
+
+
+def osint_lookup(kind: str, value: str, allow_external_search: bool = False):
     value = value.strip()
     if not value:
         raise ValueError("Input is empty")
@@ -590,6 +655,10 @@ def osint_lookup(kind: str, value: str):
             "No stolen passwords, credential dumps, or private personal records are collected or displayed."
         ]
     }
+    if allow_external_search:
+        result["public_web_search"] = _public_web_search(kind, value)
+    else:
+        result["public_web_search"] = {"provider": "not_started", "status": "consent_required", "results": []}
     if kind == "username":
         result["provider_checks"].append(_github_username_check(value))
     if kind == "email":

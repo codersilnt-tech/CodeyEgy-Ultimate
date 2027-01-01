@@ -119,6 +119,22 @@ Use --profile deep --tools nmap for the full TCP port range with conservative ti
 
 Read [docs/ADVANCED_AUDIT.md](docs/ADVANCED_AUDIT.md) before using optional external tools.
 
+## Live public OSINT search (free start)
+
+CodyEgy can use Tavily's documented keyless search mode for an initial local allowance of up to 20 successful searches. This is a CodyEgy-side cap, not a guaranteed Tavily quota; Tavily may rate-limit anonymous traffic earlier. No API key or payment card is entered for this initial attempt. Search availability depends on the provider and network connection.
+
+After the keyless allowance, configure one provider key to continue. CodyEgy supports Tavily, Exa, and Serper; it selects the first configured provider in that order. Free plan limits are controlled by each provider and can change. Email and phone searches ask for confirmation before sending the value to an external search provider.
+
+~~~bash
+export TAVILY_API_KEY='YOUR_TAVILY_KEY'
+# or, alternatively:
+export EXA_API_KEY='YOUR_EXA_KEY'
+# or:
+export SERPER_API_KEY='YOUR_SERPER_KEY'
+~~~
+
+Keys are read from environment variables and are never written into reports. Do not commit keys to GitHub. Public search results are leads only and do not establish identity or account ownership. Provider documentation: [Tavily keyless mode](https://tavilyai.mintlify.app/documentation/keyless), [Tavily pricing](https://www.tavily.com/pricing), [Exa pricing](https://exa.ai/pricing/), [Serper](https://serper.dev/).
+
 ## Optional email exposure lookup
 
 Get an API key directly from Have I Been Pwned and keep it private:

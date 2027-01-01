@@ -150,6 +150,14 @@ def _render_result(data: dict, report_path: str):
         for item in data.get("sources", []):
             table.add_row(item.get("name", ""), item.get("status", "not_checked"), item.get("url", ""))
         console.print(table)
+        search = data.get('public_web_search', {})
+        console.print('[bold]Web search:[/bold] ' + str(search.get('provider')) + ' — ' + str(search.get('status')))
+        if search.get('successful_searches') is not None:
+            console.print('Free searches used: ' + str(search.get('successful_searches')) + '/' + str(search.get('free_limit')))
+        for item in search.get('results', [])[:8]:
+            console.print('• ' + str(item.get('title') or item.get('url')) + ' — ' + str(item.get('url')))
+            if item.get('snippet'): console.print('  ' + str(item['snippet']))
+        if search.get('detail'): console.print('[dim]' + str(search['detail']) + '[/dim]')
         for check in data.get("provider_checks", []):
             console.print(f"[bold]Provider:[/bold] {check.get('provider')} — {check.get('status')}")
             if check.get("profile_url"): console.print(f"[link={check['profile_url']}]Profile: {check['profile_url']}[/link]")
@@ -228,7 +236,10 @@ def interactive_menu():
             elif choice in ("2", "3", "4"):
                 kind = {"2":"username", "3":"email", "4":"phone"}[choice]
                 value = Prompt.ask(f"{kind.title()} to search") if RICH else input(f"{kind.title()} to search: ").strip()
-                data = osint_lookup(kind, value)
+                allow_search = True
+                if kind in ('email', 'phone'):
+                    allow_search = Confirm.ask('Send this value to a public search provider?', default=False) if RICH else input('Send this value to a public search provider? Type YES: ').strip() == 'YES'
+                data = osint_lookup(kind, value, allow_external_search=allow_search)
             else:
                 print("Unknown selection.")
                 input("Press Enter to continue...")
