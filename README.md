@@ -1,4 +1,4 @@
-# CodyEgy Ultimate 4.2
+# CodyEgy Ultimate 4.3
 
 <p align="center">
 
@@ -119,11 +119,9 @@ Use --profile deep --tools nmap for the full TCP port range with conservative ti
 
 Read [docs/ADVANCED_AUDIT.md](docs/ADVANCED_AUDIT.md) before using optional external tools.
 
-## Live public OSINT search (free start)
+## Live public OSINT search (keyless fallback)
 
-CodyEgy can use Tavily's documented keyless search mode for an initial local allowance of up to 20 successful searches. This is a CodyEgy-side cap, not a guaranteed Tavily quota; Tavily may rate-limit anonymous traffic earlier. No API key or payment card is entered for this initial attempt. Search availability depends on the provider and network connection.
-
-After the keyless allowance, configure one provider key to continue. CodyEgy supports Tavily, Exa, and Serper; it selects the first configured provider in that order. Free plan limits are controlled by each provider and can change. Email and phone searches ask for confirmation before sending the value to an external search provider.
+CodyEgy first tries any configured Tavily, Exa, or Serper API key, then attempts public no-key search through DuckDuckGo HTML and Bing RSS. It automatically tries the next provider when one is blocked, rate-limited, or returns no results. These public endpoints can also impose anti-bot challenges or temporary limits; no provider or number of free searches is guaranteed. The report records each attempted provider and clearly reports when no results were retrieved. The 100 platform URLs are search links only and are never described as completed checks. Email and phone searches require explicit confirmation before the value is sent to an external search provider.
 
 ~~~bash
 export TAVILY_API_KEY='YOUR_TAVILY_KEY'
