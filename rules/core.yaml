@@ -1,0 +1,18 @@
+[
+  {
+    "id": "http.security-header.csp",
+    "title": "Content Security Policy is missing",
+    "severity": "MEDIUM",
+    "category": "http_security_header",
+    "match": {"missing_header": "Content-Security-Policy"},
+    "remediation": "Define a restrictive Content-Security-Policy and validate it in report-only mode before enforcement."
+  },
+  {
+    "id": "http.security-header.hsts",
+    "title": "HTTP Strict Transport Security is missing",
+    "severity": "LOW",
+    "category": "http_security_header",
+    "match": {"missing_header": "Strict-Transport-Security"},
+    "remediation": "Enable HSTS after confirming that the complete site and required subdomains support HTTPS."
+  }
+]
