@@ -68,6 +68,24 @@ class CoreTests(unittest.TestCase):
         self.assertGreaterEqual(len(result["sources"]), 100)
         self.assertTrue(all(source["status"] == "not_checked" for source in result["sources"]))
 
+    @patch("codyegy.web_checks._request")
+    def test_safe_web_recon_checks_paths_cors_and_js_without_sensitive_bodies(self, request):
+        def fake(url, method="HEAD", headers=None, timeout=5):
+            if method == "GET":
+                return 200, {"Content-Type": "text/html", "Server": "nginx"}, b'<script src="/app.js"></script>'
+            if method == "OPTIONS":
+                return 204, {"Access-Control-Allow-Origin": "https://codyegy.invalid"}, b""
+            if url.endswith("/.env"):
+                return 200, {}, b""
+            return 404, {}, b""
+        request.side_effect = fake
+        from codyegy.web_checks import run_safe_web_checks
+        result = run_safe_web_checks("https://example.org/")
+        self.assertEqual(result["sensitive_path_status"][0]["status"], 200)
+        self.assertIn("https://example.org/app.js", result["javascript_references"])
+        self.assertTrue(any(f["type"] == "exposed_file_check" for f in result["findings"]))
+        self.assertTrue(any(f["type"] == "cors_configuration" for f in result["findings"]))
+
     def test_normalize_url_adds_https(self):
         self.assertEqual(normalize_url("example.org"), "https://example.org/")
 
