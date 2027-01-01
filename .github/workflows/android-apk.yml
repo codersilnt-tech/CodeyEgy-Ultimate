@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/android-apk-foundation
+      - feature/coder4silnt-wolf-ui
     paths:
       - "main.py"
       - "codyegy/**"
