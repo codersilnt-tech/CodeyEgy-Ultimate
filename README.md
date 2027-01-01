@@ -4,7 +4,7 @@
 
 ![coder4silnt glowing wolf](assets/coder4silnt-wolf.svg)
 
-CodyEgy is a shared Python engine with three front ends: an interactive, branded terminal workspace for Termux/Linux, a PySide6 desktop GUI for Linux, and a Kivy Android application. Reports are stored locally.
+CodyEgy is a shared Python security-assessment engine with interfaces for **Termux**, **Linux**, and **Debian**: an interactive terminal workspace, a Linux desktop GUI, and an optional Kivy GUI through Termux:X11/Debian. Reports are stored locally.
 
 > **Scope:** this is a defensive assessment and public-source research toolkit. It does not guarantee exhaustive coverage of the internet, deep web, or dark web. Search links are leads, not verified identities. Only assess websites and data you own or are explicitly authorized to assess.
 
@@ -17,13 +17,13 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 - Safe HTTP reconnaissance: technology-header hints, linked JavaScript URL inventory, public robots/sitemap/security.txt metadata, status-only checks for common exposed-file paths (without sensitive body retrieval), and a synthetic-origin CORS preflight observation.
 - Authorized bounded surface assessment: DNS/IP inventory, passive Certificate Transparency subdomain candidates, 25 common TCP port checks, HTTP headers/cookies, TLS certificate/protocol review, and SSH reachability/banner review.
 - Findings ordered by severity, with evidence and remediation guidance. Missing headers are observations, not automatically exploitable vulnerabilities.
-- Public-source OSINT search coverage across a curated catalog of 100 platforms, including Facebook, Instagram, TikTok, Snapchat, YouTube, X, LinkedIn, Reddit, GitHub and others. These are public search queries, not 100 direct API integrations.
+- Public-source OSINT search coverage across a curated catalog of 100 platforms. These are public search queries, not 100 direct API integrations.
 - Live GitHub public-profile existence check for usernames through the official API; other platform entries remain clearly labeled search leads unless a provider integration is configured.
 - Optional Have I Been Pwned API check for an email address when the user configures their own API key.
 - Optional phone numbering-plan metadata; this does not identify a subscriber.
 - Local JSON reports and report browsing in the terminal and desktop GUI.
 - Interactive terminal menu with colored panels, tables, prompts, and graceful plain-terminal fallback.
-- Linux desktop GUI and Android Kivy front end share the same `codyegy.core` engine.
+- Linux desktop GUI and Termux:X11 GUI share the same `codyegy.core` engine.
 
 ## Advanced authorized toolchain
 
@@ -33,7 +33,6 @@ must be listed as an exact hostname in a scope file; wildcard entries and automa
 scope expansion are rejected. The tools are not auto-installed.
 
 See [docs/ADVANCED_AUDIT.md](docs/ADVANCED_AUDIT.md) for installation and use.
-Example:
 
 ```bash
 codyegy advanced https://app.your-domain.example --scope-file scope.txt \
@@ -59,10 +58,10 @@ Run `codyegy methodology` to display the built-in scope, safe optional inventory
 ## Requirements
 
 - Python 3.10+
-- Termux or Linux for the CLI.
+- Termux or Linux/Debian for the CLI.
 - Linux desktop GUI: PySide6.
 - Optional: `phonenumbers` for phone numbering-plan metadata.
-- Android APK: built through the documented Buildozer workflow; a debug build must pass CI before it is considered available.
+- Optional Termux:X11 GUI: Debian proot with Kivy; see [docs/TERMUX_GUI.md](docs/TERMUX_GUI.md).
 
 ## Termux
 
@@ -92,18 +91,18 @@ The `--authorized` flag is an explicit confirmation gate, not a substitute for p
 
 ## Termux graphical GUI (Termux:X11)
 
-The existing Kivy interface can also be displayed through Termux:X11. The
-recommended setup uses Debian proot with Debian's `python3-kivy` package;
-Termux:X11 itself is only the display server and does not install Kivy.
-Follow [docs/TERMUX_GUI.md](docs/TERMUX_GUI.md). Once Kivy and `DISPLAY=:1`
-are available, run:
+The Kivy interface can be displayed through Termux:X11. The recommended setup
+uses Debian proot with Debian's `python3-kivy` package; Termux:X11 itself is
+only the display server and does not install Kivy. Follow
+[docs/TERMUX_GUI.md](docs/TERMUX_GUI.md). Once Kivy and `DISPLAY=:1` are
+available, run:
 
 ```bash
 bash scripts/termux-x11-gui.sh
 ```
 
-This is a Linux-style GUI session on Android, separate from the native APK.
-Both use the same `codyegy.core` assessment engine.
+This is a Linux-style GUI session hosted by Termux:X11 and Debian. It is not an
+Android APK distribution.
 
 ## Linux desktop GUI
 
@@ -116,10 +115,6 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[desktop,osint]"
 python gui.py
 ```
-
-## Android APK
-
-The Kivy front end is in `main.py`; the Buildozer configuration is `mobile/buildozer.spec`. See [mobile/README.md](mobile/README.md). The APK is not considered released until the Android Actions workflow completes successfully and its artifact is checked on a real Android device.
 
 ## Optional email exposure lookup
 
@@ -142,7 +137,8 @@ Reports are saved under `reports/` and may contain the query or target URL. Trea
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the unit tests on supported Python versions. GUI rendering and Android packaging also require platform-specific smoke tests.
+GitHub Actions runs the unit tests on supported Python versions. GUI rendering
+requires platform-specific smoke tests.
 
 ## Security
 
