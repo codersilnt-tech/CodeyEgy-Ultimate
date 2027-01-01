@@ -47,20 +47,79 @@ def header():
 
 def _render_result(data: dict, report_path: str):
     if not RICH:
-        print(json.dumps(data, indent=2, ensure_ascii=False))
-        print(f"\n[+] Saved: {report_path}")
+        if "findings" in data:
+            summary = data.get("summary", {})
+            print("\\n=== AUTHORIZED SURFACE ASSESSMENT ===")
+            print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
+            print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
+            print("Subdomain candidates:", summary.get("subdomain_candidates", 0))
+            print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
+            print("\\nPORT / SERVICE INVENTORY")
+            for item in data.get("evidence", {}).get("port_scan", []):
+                if item.get("state") == "open":
+                    print(f"  {item['port']:>5}/tcp  OPEN  {item['service']}  {item.get('banner') or ''}")
+            print("\\nFINDINGS (highest severity first)")
+            for i, item in enumerate(data.get("findings", []), 1):
+                print(f"{i:>2}. [{item['severity']}] {item['title']}")
+                print("    " + item["description"])
+                print("    Fix: " + item["recommendation"])
+            print("\\nSEVERITY COUNTS:", summary.get("severity_counts", {}))
+        else:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+        print(f"\\n[+] Saved: {report_path}")
         return
-    console.print(f"\n[bold green]✓ Report saved:[/bold green] {report_path}")
+    console.print(f"\\n[bold green]✓ Report saved:[/bold green] {report_path}")
     if "findings" in data:
-        table = Table(title="Assessment findings", box=box.ROUNDED, expand=True)
+        summary = data.get("summary", {})
+        console.print(Panel(
+            f"Target: [bold]{data.get('scope', {}).get('active_target', data.get('target'))}[/bold]\\n"
+            f"Resolved IPs: {', '.join(summary.get('resolved_ips', [])) or 'None'}\\n"
+            f"Passive subdomain candidates: {summary.get('subdomain_candidates', 0)}\\n"
+            f"Open TCP ports: {', '.join(map(str, summary.get('open_tcp_ports', []))) or 'None in checked list'}\\n"
+            f"Findings: {summary.get('findings_total', len(data.get('findings', [])))}",
+            title="Target overview", border_style="bright_cyan"
+        ))
+        ports_table = Table(title="Open TCP ports", box=box.ROUNDED, expand=True)
+        ports_table.add_column("Port", justify="right", style="cyan")
+        ports_table.add_column("Service")
+        ports_table.add_column("State", style="green")
+        ports_table.add_column("SSH banner / Evidence", overflow="fold")
+        for item in data.get("evidence", {}).get("port_scan", []):
+            if item.get("state") == "open":
+                ports_table.add_row(str(item["port"]), item["service"], "OPEN", item.get("banner") or "")
+        if ports_table.row_count:
+            console.print(ports_table)
+        dns_table = Table(title="DNS / IP inventory", box=box.SIMPLE)
+        dns_table.add_column("Hostname", style="cyan")
+        dns_table.add_column("IP address")
+        for address in data.get("evidence", {}).get("dns", {}).get("addresses", []):
+            dns_table.add_row(data.get("scope", {}).get("active_target", ""), address)
+        if dns_table.row_count:
+            console.print(dns_table)
+        subdomains = data.get("evidence", {}).get("subdomains", [])
+        if subdomains:
+            console.print(Panel("\\n".join(subdomains[:80]), title="Passive subdomain candidates (CT logs)", border_style="dim"))
+        tls_table = Table(title="TLS review", box=box.SIMPLE)
+        tls_table.add_column("Port")
+        tls_table.add_column("Protocol")
+        tls_table.add_column("Cipher")
+        tls_table.add_column("Days to expiry", justify="right")
+        for port, tls in data.get("evidence", {}).get("tls", {}).items():
+            tls_table.add_row(port, str(tls.get("protocol", "unverified")), str(tls.get("cipher", "-")), str(tls.get("days_remaining", "-")))
+        if tls_table.row_count:
+            console.print(tls_table)
+        ssh = data.get("evidence", {}).get("ssh", {})
+        if ssh:
+            console.print(Panel(f"SSH reachable: {ssh.get('reachable')}\\nBanner: {ssh.get('banner') or 'Not disclosed'}", title="SSH review", border_style="dim"))
+        table = Table(title="Ranked security findings", box=box.ROUNDED, expand=True)
         table.add_column("#", style="dim", width=4)
         table.add_column("Severity", width=10)
         table.add_column("Finding", style="bold")
-        table.add_column("Recommendation")
+        table.add_column("Recommendation")\n        table.add_column("Evidence", overflow="fold")
         for i, item in enumerate(data.get("findings", []), 1):
             sev = item.get("severity", "INFO")
             color = {"CRITICAL":"red", "HIGH":"bright_red", "MEDIUM":"yellow", "LOW":"cyan"}.get(sev, "dim")
-            table.add_row(str(i), f"[{color}]{sev}[/{color}]", item.get("title", ""), item.get("recommendation", ""))
+            table.add_row(str(i), f"[{color}]{sev}[/{color}]", item.get("title", ""), item.get("recommendation", ""), json.dumps(item.get("evidence", {}), ensure_ascii=False))
         console.print(table)
         console.print(Panel("\n".join(data.get("limitations", [])) or "No additional limitations.", title="Scope & limitations", border_style="dim"))
     else:
