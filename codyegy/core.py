@@ -48,7 +48,7 @@ def redact_url(raw: str) -> str:
 def request_headers(url: str, timeout: int = 10):
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "CodyEgy/2.0 (authorized passive assessment)", "Accept": "*/*"},
+        headers={"User-Agent": "CodyEgy/4.0 (authorized passive assessment)", "Accept": "*/*"},
         method="GET",
     )
     context = ssl.create_default_context()
@@ -297,7 +297,7 @@ def osint_lookup(kind: str, value: str):
 def save_report(data, reports_dir="reports"):
     folder = Path(reports_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     filename = f"{data.get('type', 'website')}_{stamp}.json"
     path = folder / filename
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
