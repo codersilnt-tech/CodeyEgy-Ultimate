@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodyEgy Android UI. Uses the shared codyegy core; no exploit functionality."""
+"""CodyEgy Kivy GUI for Termux:X11 and Debian; uses the shared assessment core."""
 from __future__ import annotations
 
 import json
@@ -24,7 +24,7 @@ from codyegy.core import assess_website, osint_lookup, save_report
 
 class CodyEgyApp(App):
     def build(self):
-        self.title = "CodyEgy Ultimate 4.2 | coder4silnt"
+        self.title = "CodyEgy Ultimate 4.2 | Termux:X11 • coder4silnt"
         Window.clearcolor = (0.025, 0.045, 0.075, 1)
         self.report_dir = Path(self.user_data_dir) / "reports"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(10))
