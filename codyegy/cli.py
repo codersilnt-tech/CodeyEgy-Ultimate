@@ -59,7 +59,8 @@ def main():
     advanced.add_argument("--scope-file", required=True, help="Text file containing one explicitly authorized hostname per line")
     advanced.add_argument("--profile", choices=("standard", "deep"), default="standard")
     advanced.add_argument("--tools", default="nmap,testssl,whatweb,nuclei,zap-baseline", help="Comma-separated installed tools")
-    advanced.add_argument("--authorized", action="store_true", help="Confirm written authorization and approved scan window")\n    advanced.add_argument("--api-discovery", action="store_true", help="Check conventional OpenAPI/Swagger description locations on the exact in-scope origin")
+    advanced.add_argument("--authorized", action="store_true", help="Confirm written authorization and approved scan window")
+    advanced.add_argument("--api-discovery", action="store_true", help="Check conventional OpenAPI/Swagger description locations on the exact in-scope origin")
     for kind in ("username", "email", "phone"):
         p = sub.add_parser(kind, help=f"Generate public {kind} OSINT search sources")
         p.add_argument("value")
@@ -108,7 +109,8 @@ constitute a full penetration test or prove that a vulnerability is absent.
         from .advanced import run_advanced_audit
         selected = [item.strip() for item in args.tools.split(",") if item.strip()]
         result = run_advanced_audit(args.url, args.scope_file, selected,
-                                    profile=args.profile, authorized=args.authorized,\n                                    api_discovery=args.api_discovery)
+                                    profile=args.profile, authorized=args.authorized,
+                                    api_discovery=args.api_discovery)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return
     if args.command == "scan":
