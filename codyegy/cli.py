@@ -2,12 +2,13 @@ from __future__ import annotations
 import argparse
 import json
 from .core import assess_website, osint_lookup, save_report
-
+from .intelligence import (image_intelligence, image_search_sources, domain_intelligence,
+                          ip_intelligence, email_exposure, export_html_report)
 
 def show(data):
     if "findings" in data:
         summary = data.get("summary", {})
-        print("\n=== CODYEGY AUTHORIZED SURFACE ASSESSMENT ===")
+        print("\\n=== CODYEGY AUTHORIZED SURFACE ASSESSMENT ===")
         print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
         print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
         print("Passive subdomain candidates:", summary.get("subdomain_candidates", 0))
@@ -21,7 +22,7 @@ def show(data):
         print("JavaScript references:", len(recon.get("javascript_references", [])))
         print("Sensitive-path status checks:", len(recon.get("sensitive_path_status", [])))
         print("CORS observation:", recon.get("cors", {}).get("allow_origin", "Not observed"))
-        print("\n--- OPEN PORTS / SERVICES ---")
+        print("\\n--- OPEN PORTS / SERVICES ---")
         for port in data.get("evidence", {}).get("port_scan", []):
             if port.get("state") == "open":
                 print(f"{port['port']:>5}/tcp  OPEN  {port['service']}  {port.get('banner') or ''}")
@@ -30,7 +31,7 @@ def show(data):
         ssh = data.get("evidence", {}).get("ssh", {})
         if ssh:
             print("SSH:", ssh.get("banner") or "reachable; banner not disclosed")
-        print("\n--- RANKED FINDINGS ---")
+        print("\\n--- RANKED FINDINGS ---")
         for i, item in enumerate(data["findings"], 1):
             print(f"{i}. [{item['severity']}] {item['title']}")
             print(f"   {item['description']}")
@@ -42,86 +43,88 @@ def show(data):
         print("Severity totals:", summary.get("severity_counts", {}))
     else:
         print(json.dumps(data, indent=2, ensure_ascii=False))
-    print("\nLimitations:")
+    print("\\nLimitations:")
     for item in data.get("limitations", []):
         print(f"- {item}")
-
 
 def main():
     parser = argparse.ArgumentParser(prog="codyegy", description="CodyEgy Security & OSINT")
     sub = parser.add_subparsers(dest="command")
     scan = sub.add_parser("scan", help="Authorized bounded network surface assessment")
     scan.add_argument("url")
-    scan.add_argument("--authorized", action="store_true", help="Confirm ownership or written authorization")
-    sub.add_parser("methodology", help="Show the safe assessment methodology and tool boundaries")
-    advanced = sub.add_parser("advanced", help="Run explicitly selected advanced tools against an exact allowlisted hostname")
+    scan.add_argument("--authorized", action="store_true")
+    sub.add_parser("methodology", help="Show safe assessment methodology")
+    advanced = sub.add_parser("advanced", help="Run selected tools against an exact authorized hostname")
     advanced.add_argument("url")
-    advanced.add_argument("--scope-file", required=True, help="Text file containing one explicitly authorized hostname per line")
+    advanced.add_argument("--scope-file", required=True)
     advanced.add_argument("--profile", choices=("standard", "deep"), default="standard")
-    advanced.add_argument("--tools", default="nmap,testssl,whatweb,nuclei,zap-baseline", help="Comma-separated installed tools")
-    advanced.add_argument("--authorized", action="store_true", help="Confirm written authorization and approved scan window")
-    advanced.add_argument("--api-discovery", action="store_true", help="Check conventional OpenAPI/Swagger description locations on the exact in-scope origin")
+    advanced.add_argument("--tools", default="nmap,testssl,whatweb,nuclei,zap-baseline")
+    advanced.add_argument("--authorized", action="store_true")
+    advanced.add_argument("--api-discovery", action="store_true")
     for kind in ("username", "email", "phone"):
         p = sub.add_parser(kind, help=f"Generate public {kind} OSINT search sources")
         p.add_argument("value")
+    image = sub.add_parser("image", help="Analyze a local image's metadata and hashes")
+    image.add_argument("path")
+    image.add_argument("--ocr", action="store_true", help="Run optional local Tesseract OCR")
+    reverse = sub.add_parser("image-search", help="Show official reverse-image search entry points")
+    reverse.add_argument("path")
+    domain = sub.add_parser("domain", help="Public DNS and RDAP domain inventory")
+    domain.add_argument("value")
+    ip = sub.add_parser("ip", help="Public IP classification and RDAP inventory")
+    ip.add_argument("value")
+    exposure = sub.add_parser("exposure", help="Optional HIBP email breach lookup")
+    exposure.add_argument("email")
+    exposure.add_argument("--allow-external", action="store_true",
+                          help="Confirm sending this email address to Have I Been Pwned")
+    html_report = sub.add_parser("report-html", help="Export a saved JSON report as standalone HTML")
+    html_report.add_argument("json_path")
+    html_report.add_argument("--output")
     args = parser.parse_args()
     if not args.command:
         from .terminal_ui import interactive_menu
         interactive_menu()
         return
     if args.command == "methodology":
-        print("""CodyEgy 4.2 — Authorized assessment methodology
-
-BUILT-IN SAFE CHECKS
-  codyegy scan https://your-domain.example --authorized
-  DNS/IP inventory, passive CT subdomain candidates, 25 common TCP ports,
-  HTTP security headers/cookies, TLS certificate/protocol, SSH banner,
-  technology response headers, homepage JavaScript URL references,
-  robots/sitemap/security.txt metadata, fixed sensitive-path HEAD checks,
-  and one synthetic-origin CORS OPTIONS observation.
-  Reports are saved locally as JSON.
-
-OPTIONAL LOW-IMPACT EXTERNAL INVENTORY (authorized scope only)
-  subfinder -d your-domain.example -silent -o subdomains.txt
-  httpx -l subdomains.txt -status-code -title -tech-detect -rate-limit 2 -o live.txt
-  nmap -sT -Pn -n -p 22,80,443,8080,8443 --max-rate 3 --max-retries 1 -oN ports.txt your-domain.example
-  whatweb --no-errors https://your-domain.example
-  katana -u https://your-domain.example -d 1 -rl 2 -jc -o endpoints.txt
-
-MANUAL / STAGING-ONLY
-  Authentication and recovery flows, session expiry, JWT validation,
-  IDOR and privilege boundaries, business logic, and upload validation
-  require test accounts and a staging target. Use Burp Proxy/Repeater
-  for controlled manual review. Never test real payments or user accounts.
-
-NOT RUN BY CODYEGY
-  Hydra/brute force, credential stuffing, SQLmap database extraction,
-  exploit payloads for SQLi/XSS/SSRF/LFI/command injection, intrusive
-  Nuclei templates, arbitrary FFUF/Gobuster wordlists, secret extraction,
-  or scanning discovered subdomains without explicit scope.
-  Such activity is not required for a defensive configuration review.
-
-Only test systems covered by written authorization. These checks do not
-constitute a full penetration test or prove that a vulnerability is absent.
+        print("""CodyEgy 5.0 — defensive assessment and public-source OSINT
+Website: codyegy scan https://your-domain.example --authorized
+Image: codyegy image ./photo.jpg [--ocr]
+Reverse image: codyegy image-search ./photo.jpg (manual upload at official providers)
+Domain/IP: codyegy domain example.org | codyegy ip 8.8.8.8
+OSINT: codyegy username USER | codyegy email ADDRESS | codyegy phone +201...
+Exposure: codyegy exposure ADDRESS --allow-external (requires HIBP_API_KEY)
+Only assess systems and data you own or are authorized to review.
+No face recognition, password testing, credential attacks, exploitation or data extraction.
 """)
         return
     if args.command == "advanced":
         from .advanced import run_advanced_audit
         selected = [item.strip() for item in args.tools.split(",") if item.strip()]
-        result = run_advanced_audit(args.url, args.scope_file, selected,
-                                    profile=args.profile, authorized=args.authorized,
-                                    api_discovery=args.api_discovery)
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        show(run_advanced_audit(args.url, args.scope_file, selected, profile=args.profile,
+                                authorized=args.authorized, api_discovery=args.api_discovery))
         return
     if args.command == "scan":
         if not args.authorized:
             parser.error("Website assessment requires --authorized confirmation.")
         data = assess_website(args.url, authorized=True)
+    elif args.command == "image":
+        data = image_intelligence(args.path, run_ocr=args.ocr)
+    elif args.command == "image-search":
+        data = image_search_sources(args.path)
+    elif args.command == "domain":
+        data = domain_intelligence(args.value)
+    elif args.command == "ip":
+        data = ip_intelligence(args.value)
+    elif args.command == "exposure":
+        data = email_exposure(args.email, allow_external=args.allow_external)
+    elif args.command == "report-html":
+        print("[+] HTML report:", export_html_report(args.json_path, args.output))
+        return
     else:
         allow_search = True
-        if args.command in ('email', 'phone'):
-            answer = input('This query will be sent to a public search provider. Continue? Type YES: ').strip()
-            allow_search = answer == 'YES'
+        if args.command in ("email", "phone"):
+            answer = input("This query will be sent to a public search provider. Continue? Type YES: ").strip()
+            allow_search = answer == "YES"
         data = osint_lookup(args.command, args.value, allow_external_search=allow_search)
     show(data)
     print("\n[+] Report:", save_report(data))

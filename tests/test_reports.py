@@ -9,7 +9,7 @@ from codyegy.core import save_report
 
 class PackageMetadataTests(unittest.TestCase):
     def test_package_version_matches_release(self):
-        self.assertEqual(codyegy.__version__, "4.2.0")
+        self.assertEqual(codyegy.__version__, "5.0.0")
 
 
 class ReportStorageTests(unittest.TestCase):

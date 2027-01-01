@@ -29,7 +29,7 @@ WOLF = r"""
 
 def _plain_header():
     print("\033[96m" + WOLF + "\033[0m")
-    print("\033[1;97m CODY EGY ULTIMATE 4.2  |  coder4silnt\033[0m")
+    print("\033[1;97m CODY EGY ULTIMATE 5.0  |  coder4silnt\033[0m")
     print("\033[90m Security assessment • Public-source OSINT • Local reports\033[0m")
     print("─" * 68)
 
@@ -39,7 +39,7 @@ def header():
         return
     console.print(Panel.fit(
         Text(WOLF, style="bold bright_cyan") +
-        Text("\n  CODYEGY ULTIMATE 4.2", style="bold white") +
+        Text("\n  CODYEGY ULTIMATE 5.0", style="bold white") +
         Text("\n  coder4silnt  •  Security & Intelligence", style="bright_blue"),
         border_style="bright_cyan", box=box.DOUBLE, padding=(0, 2)
     ))
@@ -142,6 +142,9 @@ def _render_result(data: dict, report_path: str):
             table.add_row(str(i), f"[{color}]{sev}[/{color}]", item.get("title", ""), item.get("recommendation", ""), json.dumps(item.get("evidence", {}), ensure_ascii=False))
         console.print(table)
         console.print(Panel("\n".join(data.get("limitations", [])) or "No additional limitations.", title="Scope & limitations", border_style="dim"))
+    elif "sources" not in data:
+        if RICH: console.print_json(data=json.dumps(data, ensure_ascii=False))
+        else: print(json.dumps(data, indent=2, ensure_ascii=False))
     else:
         table = Table(title="Unqueried search links (leads only)", box=box.ROUNDED, expand=True)
         table.add_column("Platform", style="cyan")
@@ -210,18 +213,22 @@ def interactive_menu():
             menu.add_row("2", "Username OSINT")
             menu.add_row("3", "Email OSINT")
             menu.add_row("4", "Phone OSINT")
-            menu.add_row("5", "Saved reports")
+            menu.add_row("5", "Reverse image search")
+            menu.add_row("6", "Image metadata / OCR")
+            menu.add_row("7", "Domain intelligence")
+            menu.add_row("8", "IP intelligence")
+            menu.add_row("9", "Saved reports")
             menu.add_row("0", "Exit")
             console.print(menu)
-            choice = Prompt.ask("\n[bold cyan]Select an operation[/bold cyan]", choices=["1","2","3","4","5","0"], default="1")
+            choice = Prompt.ask("\n[bold cyan]Select an operation[/bold cyan]", choices=["1","2","3","4","5","6","7","8","9","0"], default="1")
         else:
-            print("  1  Authorized network surface assessment\n  2  Username OSINT\n  3  Email OSINT\n  4  Phone OSINT\n  5  Saved reports\n  0  Exit")
+            print("  1  Authorized network surface assessment\n  2  Username OSINT\n  3  Email OSINT\n  4  Phone OSINT\n  5  Reverse image search\n  6  Image metadata / OCR\n  7  Domain intelligence\n  8  IP intelligence\n  9  Saved reports\n  0  Exit")
             choice = input("\nSelect an operation [1]: ").strip() or "1"
         if choice == "0":
             if RICH: console.print("[bright_cyan]Stay sharp, coder4silnt. The wolf is offline.[/bright_cyan]")
             else: print("Stay sharp, coder4silnt.")
             return
-        if choice == "5":
+        if choice == "9":
             _reports()
             input("\nPress Enter to continue...")
             continue
@@ -241,6 +248,14 @@ def interactive_menu():
                 if kind in ('email', 'phone'):
                     allow_search = Confirm.ask('Send this value to a public search provider?', default=False) if RICH else input('Send this value to a public search provider? Type YES: ').strip() == 'YES'
                 data = osint_lookup(kind, value, allow_external_search=allow_search)
+            elif choice in ("5", "6", "7", "8"):
+                from .intelligence import image_search_sources, image_intelligence, domain_intelligence, ip_intelligence
+                prompts = {"5": "Local image path", "6": "Local image path", "7": "Domain name", "8": "IP address"}
+                value = Prompt.ask(prompts[choice]) if RICH else input(prompts[choice] + ": ").strip()
+                if choice == "5": data = image_search_sources(value)
+                elif choice == "6": data = image_intelligence(value, run_ocr=False)
+                elif choice == "7": data = domain_intelligence(value)
+                else: data = ip_intelligence(value)
             else:
                 print("Unknown selection.")
                 input("Press Enter to continue...")

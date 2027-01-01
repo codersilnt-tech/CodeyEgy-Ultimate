@@ -1,4 +1,4 @@
-# CodyEgy Ultimate 4.2
+# CodyEgy Ultimate 5.0
 
 <p align="center">
 
@@ -24,7 +24,10 @@ The visual identity is the glowing blue wolf and the **coder4silnt** signature. 
 - **Bounded authorized surface assessment:** DNS/IP inventory, passive Certificate Transparency subdomain candidates, 25 common TCP port checks, HTTP headers/cookies, TLS certificate/protocol review, and SSH reachability/banner review.
 - **Advanced optional toolchain:** explicitly selected Nmap, testssl.sh, WhatWeb, Nuclei with curated HTTP tags, and OWASP ZAP Baseline. Tools must already be installed.
 - **Public-source OSINT:** curated search sources for usernames, email addresses, and phone numbers; live public GitHub username check; optional Have I Been Pwned lookup with your own API key; optional phone numbering-plan metadata.
-- **Local reporting:** severity-ranked findings, evidence, remediation guidance, JSON reports, and report browsing.
+- **Image intelligence:** local SHA-256, optional Pillow EXIF/dimensions and perceptual hash, optional local Tesseract OCR, and official manual reverse-image search entry points (Google Lens, Bing Visual Search, TinEye and Yandex). Images are not uploaded automatically.
+- **Domain/IP intelligence:** DNS resolution and public RDAP registration context, with private IP lookups kept local.
+- **Exposure checks:** optional Have I Been Pwned email breach lookup with an explicit confirmation flag and the user's own API key.
+- **Local reporting:** JSON reports plus self-contained escaped HTML export via `codyegy report-html reports/report.json`.
 - **Three interfaces:** interactive terminal UI for Termux/Linux/Debian, Linux desktop GUI, and Kivy GUI through Termux:X11/Debian.
 
 ## Quick start — Termux
@@ -100,6 +103,12 @@ codyegy methodology
 codyegy username example_user
 codyegy email test@example.com
 codyegy phone +201000000000
+codyegy image ./photo.jpg --ocr
+codyegy image-search ./photo.jpg
+codyegy domain example.org
+codyegy ip 8.8.8.8
+codyegy exposure you@example.org --allow-external
+codyegy report-html reports/report.json
 codyegy scan https://your-authorized-domain.example --authorized
 ~~~
 
@@ -132,6 +141,15 @@ export SERPER_API_KEY='YOUR_SERPER_KEY'
 ~~~
 
 Keys are read from environment variables and are never written into reports. Do not commit keys to GitHub. Public search results are leads only and do not establish identity or account ownership. Provider documentation: [Tavily keyless mode](https://tavilyai.mintlify.app/documentation/keyless), [Tavily pricing](https://www.tavily.com/pricing), [Exa pricing](https://exa.ai/pricing/), [Serper](https://serper.dev/).
+
+
+## Android APK build
+
+The Kivy interface can be packaged as an Android debug APK with Buildozer. The repository includes `buildozer.spec` and a GitHub Actions workflow. Open **Actions → Android APK → Run workflow** to build an unsigned debug APK, then download the `codyegy-android-debug-apk` artifact from the completed run. A tagged push beginning with `v` also triggers this build. The debug APK is for testing; a Play Store or production release requires a separately managed signing key and release configuration.
+
+## Python packages
+
+GitHub Actions builds a wheel and source distribution and publishes them as a downloadable workflow artifact. Termux and Linux can also install directly from the repository with `python -m pip install .` (Termux) or `python -m pip install -e .` (Linux development install).
 
 ## Optional email exposure lookup
 
@@ -170,3 +188,18 @@ GitHub Actions tests supported Python versions and smoke-tests the Linux desktop
 Read [SECURITY.md](SECURITY.md) before reporting a suspected issue. Use only authorized targets and lawful public sources.
 
 MIT License — see [LICENSE](LICENSE). Third-party services remain subject to their own terms and policies.
+
+## Image and intelligence modules (5.0)
+
+The image module analyzes local files without uploading them:
+- `codyegy image ./photo.jpg` — SHA-256, image dimensions/EXIF when Pillow is installed.
+- `codyegy image ./photo.jpg --ocr` — optional local OCR (requires Pillow, pytesseract and the Tesseract system binary).
+- `codyegy image-search ./photo.jpg` — opens official provider entry-point URLs; you manually upload the image at the provider. CodyEgy does not automate provider uploads or bypass service controls.
+- Linux and Termux graphical interfaces expose image, reverse-image, domain and IP actions in the Public OSINT selector.
+
+Additional public context:
+- `codyegy domain example.org` — local DNS resolution plus RDAP registration response.
+- `codyegy ip 8.8.8.8` — IP classification and RDAP for global addresses; private/reserved addresses are not sent to RDAP.
+- `codyegy exposure you@example.org --allow-external` — optional HIBP breach lookup. Configure `HIBP_API_KEY` first. The flag is explicit consent to send the email address to HIBP.
+
+These features provide public-source leads and metadata, not identity proof, geolocation certainty, account ownership or evidence of current compromise. No face recognition, password testing, credential attacks or automatic image uploads are performed.

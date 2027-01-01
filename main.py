@@ -21,10 +21,11 @@ from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 
 from codyegy.core import assess_website, osint_lookup, save_report
+from codyegy.intelligence import image_intelligence, image_search_sources, domain_intelligence, ip_intelligence
 
 class CodyEgyApp(App):
     def build(self):
-        self.title = "CodyEgy Ultimate 4.2 | Termux:X11 • coder4silnt"
+        self.title = "CodyEgy Ultimate 5.0 | Termux:X11 • coder4silnt"
         Window.clearcolor = (0.025, 0.045, 0.075, 1)
         self.report_dir = Path(self.user_data_dir) / "reports"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(16), spacing=dp(10))
@@ -33,7 +34,7 @@ class CodyEgyApp(App):
             self._background = Rectangle(pos=self.root_box.pos, size=self.root_box.size)
         self.root_box.bind(pos=self._sync_background, size=self._sync_background)
         brand = Label(
-            text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.2[/b]\n[size=13sp]SECURITY ASSESSMENT  •  PUBLIC OSINT[/size]",
+            text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 5.0[/b]\n[size=13sp]SECURITY ASSESSMENT  •  PUBLIC OSINT[/size]",
             markup=True, size_hint_y=None, height=dp(108), font_size="20sp",
             color=(0.28, 0.84, 1, 1), halign="center", valign="middle",
         )
@@ -51,7 +52,7 @@ class CodyEgyApp(App):
                                foreground_color=(0.92, 0.96, 1, 1),
                                cursor_color=(0.28, 0.84, 1, 1), padding=(dp(12), dp(12)))
         self.root_box.add_widget(self.query)
-        self.kind = Spinner(text="username", values=("username", "email", "phone"),
+        self.kind = Spinner(text="username", values=("username", "email", "phone", "image", "image-search", "domain", "ip"),
                             size_hint_y=None, height=dp(44), background_normal="",
                             background_color=(0.07, 0.16, 0.25, 1), color=(0.9, 0.96, 1, 1))
         self.root_box.add_widget(self.kind)
@@ -92,7 +93,7 @@ class CodyEgyApp(App):
     def _mode_changed(self, _spinner, value):
         website = value == "Website assessment"
         self.query.hint_text = ("https://your-authorized-domain.example" if website
-                                else "Enter username, email or international phone number")
+                                else "Username/email/phone, image path, domain or IP address")
         self.kind.height = dp(0) if website else dp(44)
         self.kind.disabled = website
         self.auth_row.height = dp(42) if website else dp(0)
@@ -119,6 +120,14 @@ class CodyEgyApp(App):
         try:
             if website:
                 data = assess_website(value, authorized=True)
+            elif kind == "image":
+                data = image_intelligence(value)
+            elif kind == "image-search":
+                data = image_search_sources(value)
+            elif kind == "domain":
+                data = domain_intelligence(value)
+            elif kind == "ip":
+                data = ip_intelligence(value)
             else:
                 data = osint_lookup(kind, value)
             report_path = save_report(data, str(self.report_dir))
@@ -131,7 +140,9 @@ class CodyEgyApp(App):
                     lines.append(item["description"])
                     lines.append("Recommendation: " + item["recommendation"])
             else:
-                lines.append("Public-source OSINT search helpers")
+                lines.append("Public-source intelligence")
+                if "sources" not in data:
+                    lines.append(json.dumps(data, indent=2, ensure_ascii=False))
                 for item in data.get("sources", []):
                     lines.append(f"{item['name']}: {item['url']}")
                 for check in data.get("provider_checks", []):
