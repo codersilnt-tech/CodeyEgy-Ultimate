@@ -66,7 +66,7 @@ def request_headers(url: str, timeout: int = 10):
         return response.status, response.geturl(), dict(response.headers.items())
 
 COMMON_PORTS = {
-    21: "FTP", 22: "SSH", 25: "SMTP", 53: "DNS", 80: "HTTP",
+    21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 80: "HTTP",
     110: "POP3", 143: "IMAP", 443: "HTTPS", 445: "SMB",
     465: "SMTPS", 587: "SMTP submission", 993: "IMAPS",
     995: "POP3S", 1433: "Microsoft SQL Server", 1521: "Oracle DB",
@@ -321,7 +321,7 @@ def assess_website(raw_url: str, authorized: bool = False):
         "scan_time_utc": utc_now(), "target": redact_url(url),
         "assessment_type": "authorized_bounded_surface_and_configuration_assessment",
         "scope": {
-            "active_target": host, "port_profile": "24 common TCP ports",
+            "active_target": host, "port_profile": "25 common TCP ports",
             "subdomain_discovery": "passive Certificate Transparency only",
             "authorization_confirmed": True,
         },
@@ -568,13 +568,13 @@ def osint_lookup(kind: str, value: str):
         raise ValueError("Unsupported OSINT type")
 
     result = {
-        "project": "CodyEgy", "version": "4.1.0", "type": kind, "query": value,
+        "project": "CodyEgy", "version": "4.1.0", "type": kind, "query": value,\n        "public_platform_catalog_count": len(PUBLIC_OSINT_PLATFORMS),
         "created_utc": utc_now(),
         "sources": [{**src, "status": "not_checked", "coverage_note": "Search link only; no automated account verification."}
                     for src in _public_sources(kind, value)],
         "provider_checks": [],
         "limitations": [
-            "Search engines and platform links are supplied; this is not a complete crawl of every platform.",
+            "100 public-platform search queries are supplied; these are search leads, not 100 direct API integrations or a complete crawl.",\n            "The search term is sent to the selected public search engine when a link is opened.",
             "A search result or profile URL does not prove that an account belongs to the queried person.",
             "Private accounts, authentication barriers, credentials, and non-public data are not accessed.",
             "Deep-web and dark-web coverage is not comprehensive. Only explicitly configured, lawful threat-intelligence providers can be queried.",
