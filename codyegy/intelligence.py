@@ -220,3 +220,27 @@ def phone_sources(value: str) -> dict[str, Any]:
 def save_intelligence_report(data: dict[str, Any], directory: str = "reports") -> str:
     from .core import save_report
     return save_report(data, directory)
+
+
+def export_html_report(json_path: str | Path, output_path: str | Path | None = None) -> str:
+    """Render a locally saved JSON report as a self-contained escaped HTML document."""
+    import html
+    source = _safe_file(json_path, max_bytes=10 * 1024 * 1024)
+    data = json.loads(source.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Report root must be a JSON object.")
+    destination = Path(output_path).expanduser() if output_path else source.with_suffix(".html")
+    payload = html.escape(json.dumps(data, indent=2, ensure_ascii=False))
+    title = html.escape(str(data.get("module") or data.get("assessment_type") or "CodyEgy report"))
+    document = ("<!doctype html><html lang='en'><meta charset='utf-8'>"
+                "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                f"<title>{title} — CodyEgy</title>"
+                "<style>body{font:15px system-ui,sans-serif;background:#0b1220;color:#e7eef8;"
+                "margin:2rem;line-height:1.5}main{max-width:1100px;margin:auto}h1{color:#54d6ff}"
+                "pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111f32;"
+                "border:1px solid #29425e;border-radius:12px;padding:1.2rem}</style>"
+                f"<main><h1>CodyEgy — {title}</h1><p>Generated locally from {html.escape(source.name)}</p>"
+                f"<pre>{payload}</pre></main></html>")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(document, encoding="utf-8")
+    return str(destination)
