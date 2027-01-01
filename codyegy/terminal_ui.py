@@ -29,7 +29,7 @@ WOLF = r"""
 
 def _plain_header():
     print("\033[96m" + WOLF + "\033[0m")
-    print("\033[1;97m CODY EGY ULTIMATE 4.0  |  coder4silnt\033[0m")
+    print("\033[1;97m CODY EGY ULTIMATE 4.1  |  coder4silnt\033[0m")
     print("\033[90m Security assessment • Public-source OSINT • Local reports\033[0m")
     print("─" * 68)
 
@@ -39,7 +39,7 @@ def header():
         return
     console.print(Panel.fit(
         Text(WOLF, style="bold bright_cyan") +
-        Text("\n  CODYEGY ULTIMATE 4.0", style="bold white") +
+        Text("\n  CODYEGY ULTIMATE 4.1", style="bold white") +
         Text("\n  coder4silnt  •  Security & Intelligence", style="bright_blue"),
         border_style="bright_cyan", box=box.DOUBLE, padding=(0, 2)
     ))
