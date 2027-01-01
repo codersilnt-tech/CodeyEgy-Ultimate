@@ -16,6 +16,7 @@ on:
 jobs:
   build-debug-apk:
     runs-on: ubuntu-22.04
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,7 +38,19 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build debug APK
         working-directory: mobile
-        run: buildozer android debug
+        # Android's bionic libc does not expose getgrent/setgrent/endgrent.
+        # CPython 3.12's configure check only tests getgrgid, so disable the
+        # optional grp extension explicitly; CodyEgy does not depend on it.
+        env:
+          ac_cv_func_getgrgid: "no"
+          ac_cv_func_getgrgid_r: "no"
+        run: |
+          buildozer android clean
+          buildozer android debug
+      - name: Verify APK output
+        run: |
+          test -n "$(find mobile/bin -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          ls -lh mobile/bin/*.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
