@@ -68,9 +68,65 @@ def _commands(tool: str, executable: str, url: str, host: str, profile: str) -> 
     raise ValueError(f"Unsupported tool: {tool}")
 
 
+
+class _NoRedirect(__import__("urllib.request").request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def discover_api_descriptions(raw_url: str, timeout: int = 8, max_bytes: int = 1_000_000) -> dict:
+    """Check conventional API-description URLs on the exact supplied origin."""
+    import urllib.error
+    import urllib.request
+
+    parsed = urllib.parse.urlsplit(raw_url if "://" in raw_url else "https://" + raw_url)
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    candidates = ("/openapi.json", "/swagger.json", "/api-docs", "/v3/api-docs",
+                  "/v2/api-docs", "/swagger/v1/swagger.json")
+    opener = urllib.request.build_opener(_NoRedirect)
+    findings = []
+    for path in candidates:
+        request = urllib.request.Request(origin + path, headers={
+            "User-Agent": "CodyEgy-Authorized-Audit/1.0",
+            "Accept": "application/json"}, method="GET")
+        try:
+            with opener.open(request, timeout=timeout) as response:
+                body = response.read(max_bytes + 1)
+                if len(body) > max_bytes:
+                    findings.append({"path": path, "status": response.status,
+                                     "result": "response_too_large"})
+                    continue
+                item = {"path": path, "status": response.status,
+                        "content_type": response.headers.get("Content-Type", "")}
+                try:
+                    spec = json.loads(body.decode("utf-8"))
+                    if isinstance(spec, dict):
+                        item["document_type"] = ("openapi" if "openapi" in spec else
+                                                 "swagger" if "swagger" in spec else "json")
+                        paths = spec.get("paths", {})
+                        item["api_path_count"] = len(paths) if isinstance(paths, dict) else 0
+                        schemes = spec.get("components", {}).get("securitySchemes", {})
+                        if not schemes:
+                            schemes = spec.get("securityDefinitions", {})
+                        item["security_scheme_names"] = sorted(schemes) if isinstance(schemes, dict) else []
+                        item["global_security_declared"] = bool(spec.get("security"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    item["document_type"] = "non_json"
+                findings.append(item)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (404, 405):
+                findings.append({"path": path, "status": exc.code, "result": "http_response"})
+        except (urllib.error.URLError, TimeoutError, OSError):
+            continue
+    return {"origin": origin, "checked_paths": list(candidates), "descriptions": findings,
+            "limitations": ["Only conventional API-description locations on the exact supplied origin are checked.",
+                            "No API operation is invoked and no authentication bypass is attempted.",
+                            "Missing security declarations are observations, not proof of an authorization flaw."]}
+
+
 def run_advanced_audit(raw_url: str, scope_file: str | Path, tools: list[str],
                        profile: str = "standard", authorized: bool = False,
-                       output_dir: str | Path = "reports") -> dict:
+                       output_dir: str | Path = "reports", api_discovery: bool = False) -> dict:
     """Run explicitly selected low-impact tools against one allowlisted hostname."""
     if not authorized:
         raise PermissionError("Advanced audit requires explicit authorization confirmation.")
@@ -123,7 +179,7 @@ def run_advanced_audit(raw_url: str, scope_file: str | Path, tools: list[str],
     report = {
         "project": "CodyEgy", "assessment_type": "authorized_opt_in_toolchain",
         "target": host, "profile": profile, "scope_file": str(scope_file),
-        "selected_tools": selected, "results": results,
+        "selected_tools": selected, "results": results,\n        "api_inventory": api_inventory,
         "limitations": [
             "Only the exact hostname listed in the supplied scope file is targeted.",
             "Discovered subdomains are never added to scope automatically.",
