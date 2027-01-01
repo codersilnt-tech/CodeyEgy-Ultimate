@@ -19,7 +19,7 @@ from codyegy.core import assess_website, osint_lookup, save_report
 
 class CodyEgyApp(App):
     def build(self):
-        self.title = "CodyEgy Ultimate"
+        self.title = "CodyEgy Ultimate 4.0 | coder4silnt"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
         self.root_box.add_widget(Label(text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.0[/b]\nSecurity Assessment • Public OSINT",
                                        markup=True, size_hint_y=None, height=dp(96),
