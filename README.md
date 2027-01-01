@@ -1,4 +1,4 @@
-# CodyEgy Ultimate 4.1
+# CodyEgy Ultimate 4.2
 
 **coder4silnt • Security Assessment • Public-Source OSINT**
 
@@ -14,6 +14,7 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 
 ## Current capabilities
 
+- Safe HTTP reconnaissance: technology-header hints, linked JavaScript URL inventory, public robots/sitemap/security.txt metadata, status-only checks for common exposed-file paths (without sensitive body retrieval), and a synthetic-origin CORS preflight observation.
 - Authorized bounded surface assessment: DNS/IP inventory, passive Certificate Transparency subdomain candidates, 25 common TCP port checks, HTTP headers/cookies, TLS certificate/protocol review, and SSH reachability/banner review.
 - Findings ordered by severity, with evidence and remediation guidance. Missing headers are observations, not automatically exploitable vulnerabilities.
 - Public-source OSINT search coverage across a curated catalog of 100 platforms, including Facebook, Instagram, TikTok, Snapchat, YouTube, X, LinkedIn, Reddit, GitHub and others. These are public search queries, not 100 direct API integrations.
@@ -31,6 +32,10 @@ The project uses the glowing blue wolf with a red/blue eye treatment and the **c
 - No claim of complete dark-web/deep-web visibility.
 - No automatic proof that an online profile belongs to a named person.
 - The website module is a bounded, non-exploitative assessment, not a full penetration test. It does not scan all TCP/UDP ports, exploit services, perform authenticated tests, or validate CVEs/CVSS.
+
+## Web assessment methodology
+
+Run `codyegy methodology` to display the built-in scope, safe optional inventory commands, and manual-only test boundaries. The detailed guide is [docs/MANUAL_PENTEST_CHECKLIST.md](docs/MANUAL_PENTEST_CHECKLIST.md).
 
 ## Requirements
 

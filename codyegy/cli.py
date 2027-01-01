@@ -16,6 +16,11 @@ def show(data):
         print("HTTP status:", http.get("status", "Not available"))
         print("Server header:", http.get("server_header", "Not disclosed"))
         print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
+        recon = data.get("evidence", {}).get("web_recon", {})
+        print("Technology hints:", json.dumps(recon.get("technology_hints", {}), ensure_ascii=False))
+        print("JavaScript references:", len(recon.get("javascript_references", [])))
+        print("Sensitive-path status checks:", len(recon.get("sensitive_path_status", [])))
+        print("CORS observation:", recon.get("cors", {}).get("allow_origin", "Not observed"))
         print("\n--- OPEN PORTS / SERVICES ---")
         for port in data.get("evidence", {}).get("port_scan", []):
             if port.get("state") == "open":
@@ -48,6 +53,7 @@ def main():
     scan = sub.add_parser("scan", help="Authorized bounded network surface assessment")
     scan.add_argument("url")
     scan.add_argument("--authorized", action="store_true", help="Confirm ownership or written authorization")
+    sub.add_parser("methodology", help="Show the safe assessment methodology and tool boundaries")
     for kind in ("username", "email", "phone"):
         p = sub.add_parser(kind, help=f"Generate public {kind} OSINT search sources")
         p.add_argument("value")
@@ -55,6 +61,42 @@ def main():
     if not args.command:
         from .terminal_ui import interactive_menu
         interactive_menu()
+        return
+    if args.command == "methodology":
+        print("""CodyEgy 4.2 — Authorized assessment methodology
+
+BUILT-IN SAFE CHECKS
+  codyegy scan https://your-domain.example --authorized
+  DNS/IP inventory, passive CT subdomain candidates, 25 common TCP ports,
+  HTTP security headers/cookies, TLS certificate/protocol, SSH banner,
+  technology response headers, homepage JavaScript URL references,
+  robots/sitemap/security.txt metadata, fixed sensitive-path HEAD checks,
+  and one synthetic-origin CORS OPTIONS observation.
+  Reports are saved locally as JSON.
+
+OPTIONAL LOW-IMPACT EXTERNAL INVENTORY (authorized scope only)
+  subfinder -d your-domain.example -silent -o subdomains.txt
+  httpx -l subdomains.txt -status-code -title -tech-detect -rate-limit 2 -o live.txt
+  nmap -sT -Pn -n -p 22,80,443,8080,8443 --max-rate 3 --max-retries 1 -oN ports.txt your-domain.example
+  whatweb --no-errors https://your-domain.example
+  katana -u https://your-domain.example -d 1 -rl 2 -jc -o endpoints.txt
+
+MANUAL / STAGING-ONLY
+  Authentication and recovery flows, session expiry, JWT validation,
+  IDOR and privilege boundaries, business logic, and upload validation
+  require test accounts and a staging target. Use Burp Proxy/Repeater
+  for controlled manual review. Never test real payments or user accounts.
+
+NOT RUN BY CODYEGY
+  Hydra/brute force, credential stuffing, SQLmap database extraction,
+  exploit payloads for SQLi/XSS/SSRF/LFI/command injection, intrusive
+  Nuclei templates, arbitrary FFUF/Gobuster wordlists, secret extraction,
+  or scanning discovered subdomains without explicit scope.
+  Such activity is not required for a defensive configuration review.
+
+Only test systems covered by written authorization. These checks do not
+constitute a full penetration test or prove that a vulnerability is absent.
+""")
         return
     if args.command == "scan":
         if not args.authorized:

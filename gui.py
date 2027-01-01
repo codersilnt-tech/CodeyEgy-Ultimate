@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodyEgy Ultimate 4.1 desktop GUI (Linux; PySide6)."""
+"""CodyEgy Ultimate 4.2 desktop GUI (Linux; PySide6)."""
 from __future__ import annotations
 
 import json
@@ -58,7 +58,7 @@ class Task(QObject):
 class CodyEgyWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("CodyEgy Ultimate 4.1 | coder4silnt")
+        self.setWindowTitle("CodyEgy Ultimate 4.2 | coder4silnt")
         self.resize(1120, 760)
         self.setMinimumSize(780, 560)
         self._thread = None
@@ -94,7 +94,7 @@ class CodyEgyWindow(QMainWindow):
 
         self.tabs = QTabWidget(); main.addWidget(self.tabs, 1)
         self.build_scan_tab(); self.build_osint_tab(); self.build_reports_tab()
-        foot = QLabel("CodyEgy Ultimate 4.1 • coder4silnt • Local reports • Use only systems and data you are authorized to assess")
+        foot = QLabel("CodyEgy Ultimate 4.2 • coder4silnt • Local reports • Use only systems and data you are authorized to assess")
         foot.setObjectName("Subtle"); foot.setAlignment(Qt.AlignCenter); main.addWidget(foot)
 
     def build_scan_tab(self):
@@ -165,6 +165,10 @@ class CodyEgyWindow(QMainWindow):
             f"Candidate names: {', '.join(evidence.get('subdomains', [])[:80]) or 'None'}",
             f"HTTP status: {evidence.get('http', {}).get('status', 'Not available')}",
             f"Server header: {evidence.get('http', {}).get('server_header', 'Not disclosed')}",
+            f"Technology hints: {json.dumps(evidence.get('web_recon', {}).get('technology_hints', {}), ensure_ascii=False)}",
+            f"JavaScript references: {len(evidence.get('web_recon', {}).get('javascript_references', []))}",
+            f"Sensitive path status checks: {len(evidence.get('web_recon', {}).get('sensitive_path_status', []))}",
+            f"CORS allow-origin: {evidence.get('web_recon', {}).get('cors', {}).get('allow_origin', 'Not observed')}",
             "",
             "OPEN TCP PORTS / SERVICES",
         ]

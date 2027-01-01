@@ -22,8 +22,9 @@ class CoreTests(unittest.TestCase):
     @patch("codyegy.core._probe_ports", return_value=[])
     @patch("codyegy.core._discover_ct_subdomains", return_value=(["www.example.org"], None))
     @patch("codyegy.core.request_headers", return_value=(200, "http://example.org/", {"Server": "test"}))
+    @patch("codyegy.web_checks.run_safe_web_checks", return_value={"findings": []})
     @patch("codyegy.core.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("203.0.113.10", 0))])
-    def test_passive_assessment_reports_missing_security_headers(self, _dns, _request, _ct, _ports):
+    def test_passive_assessment_reports_missing_security_headers(self, _dns, _web, _request, _ct, _ports):
         result = assess_website("http://example.org", authorized=True)
         titles = {finding["title"] for finding in result["findings"]}
         self.assertEqual(result["assessment_type"], "authorized_bounded_surface_and_configuration_assessment")
@@ -42,9 +43,10 @@ class CoreTests(unittest.TestCase):
         "expires_utc": "2030-01-01T00:00:00+00:00", "days_remaining": 1000,
         "subject_alt_names": ["example.org"],
     })
+    @patch("codyegy.web_checks.run_safe_web_checks", return_value={"findings": []})
     @patch("codyegy.core.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("203.0.113.10", 0))])
     def test_surface_report_includes_ports_domains_ips_ssh_tls_and_severity(
-        self, _dns, _tls, _request, _ct, _ports
+        self, _dns, _web, _tls, _request, _ct, _ports
     ):
         result = assess_website("https://example.org", authorized=True)
         self.assertEqual(result["summary"]["resolved_ips"], ["203.0.113.10"])
@@ -67,6 +69,24 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(result["public_platform_catalog_count"], 100)
         self.assertGreaterEqual(len(result["sources"]), 100)
         self.assertTrue(all(source["status"] == "not_checked" for source in result["sources"]))
+
+    @patch("codyegy.web_checks._request")
+    def test_safe_web_recon_checks_paths_cors_and_js_without_sensitive_bodies(self, request):
+        def fake(url, method="HEAD", headers=None, timeout=5):
+            if method == "GET":
+                return 200, {"Content-Type": "text/html", "Server": "nginx"}, b'<script src="/app.js"></script>'
+            if method == "OPTIONS":
+                return 204, {"Access-Control-Allow-Origin": "https://codyegy.invalid"}, b""
+            if url.endswith("/.env"):
+                return 200, {}, b""
+            return 404, {}, b""
+        request.side_effect = fake
+        from codyegy.web_checks import run_safe_web_checks
+        result = run_safe_web_checks("https://example.org/")
+        self.assertEqual(result["sensitive_path_status"][0]["status"], 200)
+        self.assertIn("https://example.org/app.js", result["javascript_references"])
+        self.assertTrue(any(f["type"] == "exposed_file_check" for f in result["findings"]))
+        self.assertTrue(any(f["type"] == "cors_configuration" for f in result["findings"]))
 
     def test_normalize_url_adds_https(self):
         self.assertEqual(normalize_url("example.org"), "https://example.org/")

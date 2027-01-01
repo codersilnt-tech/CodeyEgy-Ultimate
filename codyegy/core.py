@@ -313,11 +313,18 @@ def assess_website(raw_url: str, authorized: bool = False):
                     {"port": tls_port},
                 ))
 
+    from .web_checks import run_safe_web_checks
+    web_recon = run_safe_web_checks(url)
+    evidence["web_recon"] = web_recon
+    for item in web_recon.get("findings", []):
+        findings.append(_finding(item["title"], item["severity"], item["type"],
+            item["description"], item["recommendation"], item.get("evidence")))
+
     findings.sort(key=lambda item: SEVERITY_ORDER.get(item["severity"], 0), reverse=True)
     counts = {level: sum(1 for item in findings if item["severity"] == level)
               for level in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")}
     return {
-        "project": "CodyEgy", "version": "4.1.0",
+        "project": "CodyEgy", "version": "4.2.0",
         "scan_time_utc": utc_now(), "target": redact_url(url),
         "assessment_type": "authorized_bounded_surface_and_configuration_assessment",
         "scope": {
@@ -568,7 +575,7 @@ def osint_lookup(kind: str, value: str):
         raise ValueError("Unsupported OSINT type")
 
     result = {
-        "project": "CodyEgy", "version": "4.1.0", "type": kind, "query": value,
+        "project": "CodyEgy", "version": "4.2.0", "type": kind, "query": value,
         "public_platform_catalog_count": len(PUBLIC_OSINT_PLATFORMS),
         "created_utc": utc_now(),
         "sources": [{**src, "status": "not_checked", "coverage_note": "Search link only; no automated account verification."}
