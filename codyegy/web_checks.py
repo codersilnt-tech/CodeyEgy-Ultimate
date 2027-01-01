@@ -15,8 +15,12 @@ TECH_HEADERS = {"server": "Server", "x-powered-by": "X-Powered-By",
 
 def _request(url, method="HEAD", headers=None, timeout=5):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})}, method=method)
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+    opener = urllib.request.build_opener(NoRedirect)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with opener.open(req, timeout=timeout) as response:
             body = response.read(262144) if method == "GET" else b""
             return response.status, dict(response.headers.items()), body
     except urllib.error.HTTPError as exc:
