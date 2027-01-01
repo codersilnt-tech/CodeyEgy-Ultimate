@@ -1,18 +1,24 @@
 # Roadmap
 
-## Current release foundation
-- Termux/Linux CLI
-- Passive HTTP/TLS/security-header review
-- Public-source OSINT link generation
-- Optional official HIBP email exposure API
-- JSON reports and PySide6 desktop GUI
-- GitHub Actions unit tests
+## CodyEgy 4.0 development branch
+- Branded interactive terminal workspace for Termux/Linux using Rich, with a plain-terminal fallback.
+- Glowing coder4silnt wolf SVG identity for the Linux desktop interface.
+- Shared Python assessment/OSINT core retained across CLI, desktop GUI, and Android front end.
+- Direct CLI commands remain available alongside the interactive menu.
+- Platform-specific installation instructions and CI package installation.
 
-## Planned, not yet released
-- Provider adapter interface with per-source status and timestamps
-- More documented threat-intelligence API integrations
-- CVSS v3.1/v4.0 support only for validated findings with evidence
-- Android-native UI and reproducible APK build workflow
-- Signed releases and software bill of materials
+## Implemented baseline capabilities
+- Passive HTTP/TLS/security-header/cookie configuration review.
+- Public-source search helpers for username, email, and phone queries.
+- Optional HIBP API lookup and optional phone numbering metadata.
+- Local JSON reports.
+- PySide6 desktop GUI and Kivy Android front end.
 
-A roadmap item is not an implemented feature until it is merged, tested, documented, and released.
+## Not claimed / future work
+- Exhaustive internet, deep-web, or dark-web coverage.
+- Full crawler, authenticated testing, exploit validation, or destructive penetration testing.
+- Additional documented provider adapters, only where lawful and supported by provider terms.
+- HTML/PDF reporting, signed releases, SBOM, and reproducible release artifacts.
+- Platform smoke tests on real Termux, Linux desktop, and Android devices.
+
+A feature is not considered production-ready merely because code exists. It must pass automated tests, platform smoke tests, documentation review, and release checks.
