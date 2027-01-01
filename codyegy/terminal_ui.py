@@ -73,6 +73,14 @@ def _render_result(data: dict, report_path: str):
         console.print(table)
         for check in data.get("provider_checks", []):
             console.print(f"[bold]Provider:[/bold] {check.get('provider')} — {check.get('status')}")
+            if check.get("profile_url"): console.print(f"[link={check['profile_url']}]Profile: {check['profile_url']}[/link]")
+            if check.get("breach_count") is not None: console.print(f"Breaches reported: {check['breach_count']}")
+            if check.get("note"): console.print(check["note"])
+            if check.get("detail"): console.print(f"[dim]{check['detail']}[/dim]")
+            for breach in check.get("breaches", [])[:10]:
+                console.print(f"• {breach.get('name', 'Unknown breach')} ({breach.get('breach_date', 'date unavailable')})")
+        if data.get("phone_metadata"):
+            console.print_json(data=json.dumps(data["phone_metadata"], ensure_ascii=False))
         console.print(Panel("\n".join(data.get("limitations", [])), title="OSINT limitations", border_style="dim"))
 
 def _reports():
