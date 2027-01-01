@@ -1,6 +1,7 @@
 from __future__ import annotations
 import argparse
 import json
+from pathlib import Path
 from .core import assess_website, osint_lookup, save_report
 
 
@@ -64,10 +65,21 @@ def main():
     for kind in ("username", "email", "phone"):
         p = sub.add_parser(kind, help=f"Generate public {kind} OSINT search sources")
         p.add_argument("value")
+    for export_kind in ("export-sarif", "export-html"):
+        p = sub.add_parser(export_kind, help=f"Export an existing JSON report as {export_kind.split('-')[1].upper()}")
+        p.add_argument("input", help="Path to an existing CodyEgy JSON report")
+        p.add_argument("--output", required=True, help="Output file path")
     args = parser.parse_args()
     if not args.command:
         from .terminal_ui import interactive_menu
         interactive_menu()
+        return
+    if args.command in ("export-sarif", "export-html"):
+        source = Path(args.input)
+        report = json.loads(source.read_text(encoding="utf-8"))
+        from .reporting import export_html, export_sarif
+        writer = export_sarif if args.command == "export-sarif" else export_html
+        print("[+] Exported:", writer(report, args.output))
         return
     if args.command == "methodology":
         print("""CodyEgy 4.2 — Authorized assessment methodology
@@ -81,27 +93,17 @@ BUILT-IN SAFE CHECKS
   and one synthetic-origin CORS OPTIONS observation.
   Reports are saved locally as JSON.
 
-OPTIONAL LOW-IMPACT EXTERNAL INVENTORY (authorized scope only)
-  subfinder -d your-domain.example -silent -o subdomains.txt
-  httpx -l subdomains.txt -status-code -title -tech-detect -rate-limit 2 -o live.txt
-  nmap -sT -Pn -n -p 22,80,443,8080,8443 --max-rate 3 --max-retries 1 -oN ports.txt your-domain.example
-  whatweb --no-errors https://your-domain.example
-  katana -u https://your-domain.example -d 1 -rl 2 -jc -o endpoints.txt
+NEW REPORT EXPORTS
+  codyegy export-sarif reports/website_report.json --output reports/results.sarif
+  codyegy export-html reports/website_report.json --output reports/results.html
 
-MANUAL / STAGING-ONLY
-  Authentication and recovery flows, session expiry, JWT validation,
-  IDOR and privilege boundaries, business logic, and upload validation
-  require test accounts and a staging target. Use Burp Proxy/Repeater
-  for controlled manual review. Never test real payments or user accounts.
+ASYNC FOUNDATION (optional dependency)
+  python -m pip install -e ".[assessment]"
+  Provides bounded async HTTP transport, adaptive token-bucket pacing,
+  and the plugin contract for future scanner modules. It is not yet the
+  default scan engine.
 
-NOT RUN BY CODYEGY
-  Hydra/brute force, credential stuffing, SQLmap database extraction,
-  exploit payloads for SQLi/XSS/SSRF/LFI/command injection, intrusive
-  Nuclei templates, arbitrary FFUF/Gobuster wordlists, secret extraction,
-  or scanning discovered subdomains without explicit scope.
-  Such activity is not required for a defensive configuration review.
-
-Only test systems covered by written authorization. These checks do not
+Only test systems covered by written authorization. Checks do not
 constitute a full penetration test or prove that a vulnerability is absent.
 """)
         return
@@ -119,12 +121,13 @@ constitute a full penetration test or prove that a vulnerability is absent.
         data = assess_website(args.url, authorized=True)
     else:
         allow_search = True
-        if args.command in ('email', 'phone'):
-            answer = input('This query will be sent to a public search provider. Continue? Type YES: ').strip()
-            allow_search = answer == 'YES'
+        if args.command in ("email", "phone"):
+            answer = input("This query will be sent to a public search provider. Continue? Type YES: ").strip()
+            allow_search = answer == "YES"
         data = osint_lookup(args.command, args.value, allow_external_search=allow_search)
     show(data)
     print("\n[+] Report:", save_report(data))
+
 
 if __name__ == "__main__":
     main()
