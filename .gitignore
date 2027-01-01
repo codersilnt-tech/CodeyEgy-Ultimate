@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 __pycache__/
@@ -12,3 +14,13 @@ dist/
 *.spec
 reports/*.json
 !reports/.gitkeep
+
+# Local credentials, certificates, and signing material
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
