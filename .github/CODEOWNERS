@@ -1,0 +1,6 @@
+# Require review ownership for sensitive project areas once branch protection
+# enables "Require review from Code Owners".
+* @codersilnt-tech
+/.github/workflows/ @codersilnt-tech
+/mobile/ @codersilnt-tech
+/codyegy/ @codersilnt-tech
