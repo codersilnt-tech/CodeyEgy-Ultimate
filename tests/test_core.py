@@ -22,8 +22,9 @@ class CoreTests(unittest.TestCase):
     @patch("codyegy.core._probe_ports", return_value=[])
     @patch("codyegy.core._discover_ct_subdomains", return_value=(["www.example.org"], None))
     @patch("codyegy.core.request_headers", return_value=(200, "http://example.org/", {"Server": "test"}))
+    @patch("codyegy.web_checks.run_safe_web_checks", return_value={"findings": []})
     @patch("codyegy.core.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("203.0.113.10", 0))])
-    def test_passive_assessment_reports_missing_security_headers(self, _dns, _request, _ct, _ports):
+    def test_passive_assessment_reports_missing_security_headers(self, _dns, _request, _ct, _ports, _web):
         result = assess_website("http://example.org", authorized=True)
         titles = {finding["title"] for finding in result["findings"]}
         self.assertEqual(result["assessment_type"], "authorized_bounded_surface_and_configuration_assessment")
@@ -42,9 +43,10 @@ class CoreTests(unittest.TestCase):
         "expires_utc": "2030-01-01T00:00:00+00:00", "days_remaining": 1000,
         "subject_alt_names": ["example.org"],
     })
+    @patch("codyegy.web_checks.run_safe_web_checks", return_value={"findings": []})
     @patch("codyegy.core.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("203.0.113.10", 0))])
     def test_surface_report_includes_ports_domains_ips_ssh_tls_and_severity(
-        self, _dns, _tls, _request, _ct, _ports
+        self, _dns, _tls, _request, _ct, _ports, _web
     ):
         result = assess_website("https://example.org", authorized=True)
         self.assertEqual(result["summary"]["resolved_ips"], ["203.0.113.10"])
