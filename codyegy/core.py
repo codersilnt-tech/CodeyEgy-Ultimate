@@ -223,6 +223,38 @@ def _public_sources(kind: str, value: str):
     return sources
 
 
+def _github_username_check(username: str):
+    """Check whether a public GitHub user profile exists via the official API."""
+    endpoint = "https://api.github.com/users/" + urllib.parse.quote(username, safe="")
+    req = urllib.request.Request(
+        endpoint,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "CodyEgy-OSINT/4.0 (public profile existence check)",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as response:
+            profile = json.loads(response.read().decode("utf-8"))
+        return {
+            "provider": "GitHub",
+            "status": "found",
+            "profile_url": profile.get("html_url"),
+            "account_type": profile.get("type"),
+            "public_repos": profile.get("public_repos"),
+            "created_at": profile.get("created_at"),
+            "note": "Public profile exists; this does not establish the account owner's identity.",
+        }
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return {"provider": "GitHub", "status": "not_found"}
+        if exc.code in (403, 429):
+            return {"provider": "GitHub", "status": "rate_limited_or_forbidden", "http_status": exc.code}
+        return {"provider": "GitHub", "status": "provider_error", "http_status": exc.code}
+    except Exception as exc:
+        return {"provider": "GitHub", "status": "lookup_failed", "detail": str(exc)}
+
+
 def _hibp_email_check(email: str):
     """Optional official HIBP API lookup. Never logs or stores the API key."""
     import os
@@ -283,6 +315,8 @@ def osint_lookup(kind: str, value: str):
             "No stolen passwords, credential dumps, or private personal records are collected or displayed."
         ]
     }
+    if kind == "username":
+        result["provider_checks"].append(_github_username_check(value))
     if kind == "email":
         result["provider_checks"].append(_hibp_email_check(value))
     if kind == "phone":
