@@ -175,20 +175,32 @@ class CoreTests(unittest.TestCase):
             osint_lookup("unknown", "value")
 
 
-    def test_keyless_tavily_search_returns_public_results_and_counts_success(self):
-        import os
-        with tempfile.TemporaryDirectory() as folder:
-            payload = {"results": [{"title": "Public page", "url": "https://example.org", "content": "Public snippet"}]}
-            response = MagicMock()
-            response.__enter__.return_value = response
-            response.read.return_value = json.dumps(payload).encode()
-            with patch.dict(os.environ, {"CODYEGY_CONFIG_DIR": folder}, clear=True):
-                with patch("codyegy.core.urllib.request.urlopen", return_value=response):
-                    result = osint_lookup("username", "public_handle", allow_external_search=True)
-            self.assertEqual(result["public_web_search"]["provider"], "Tavily")
-            self.assertEqual(result["public_web_search"]["status"], "found")
-            self.assertEqual(result["public_web_search"]["successful_searches"], 1)
-            self.assertEqual(result["public_web_search"]["results"][0]["url"], "https://example.org")
+    @patch("codyegy.core._search_with_duckduckgo", return_value=[
+        {"title": "Public page", "url": "https://example.org", "snippet": "Public snippet"}
+    ])
+    def test_keyless_search_uses_real_public_fallback(self, _ddg):
+        result = osint_lookup("username", "public_handle", allow_external_search=True)
+        self.assertEqual(result["public_web_search"]["provider"], "DuckDuckGo")
+        self.assertEqual(result["public_web_search"]["status"], "found")
+        self.assertEqual(result["public_web_search"]["results"][0]["url"], "https://example.org")
+
+    @patch("codyegy.core._search_with_bing_rss", return_value=[
+        {"title": "Backup page", "url": "https://backup.example", "snippet": "Backup"}
+    ])
+    @patch("codyegy.core._search_with_duckduckgo", side_effect=RuntimeError("blocked"))
+    def test_search_falls_back_when_first_free_provider_fails(self, _ddg, _bing):
+        result = osint_lookup("username", "public_handle", allow_external_search=True)
+        self.assertEqual(result["public_web_search"]["provider"], "Bing RSS")
+        self.assertEqual(result["public_web_search"]["status"], "found")
+        self.assertEqual(result["public_web_search"]["attempts"][0]["provider"], "DuckDuckGo")
+
+    @patch("codyegy.core._search_with_bing_rss", side_effect=RuntimeError("blocked"))
+    @patch("codyegy.core._search_with_duckduckgo", side_effect=RuntimeError("blocked"))
+    def test_search_reports_all_providers_failed_without_fake_results(self, _ddg, _bing):
+        result = osint_lookup("username", "public_handle", allow_external_search=True)
+        self.assertEqual(result["public_web_search"]["status"], "all_providers_failed")
+        self.assertEqual(result["public_web_search"]["results"], [])
+        self.assertEqual(len(result["public_web_search"]["attempts"]), 2)
 
     def test_external_search_requires_explicit_consent(self):
         result = osint_lookup("username", "public_handle")
