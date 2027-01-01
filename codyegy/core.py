@@ -575,7 +575,8 @@ def osint_lookup(kind: str, value: str):
                     for src in _public_sources(kind, value)],
         "provider_checks": [],
         "limitations": [
-            "100 public-platform search queries are supplied; these are search leads, not 100 direct API integrations or a complete crawl.",\n            "The search term is sent to the selected public search engine when a link is opened.",
+            "100 public-platform search queries are supplied; these are search leads, not 100 direct API integrations or a complete crawl.",
+            "The search term is sent to the selected public search engine when a link is opened.",
             "A search result or profile URL does not prove that an account belongs to the queried person.",
             "Private accounts, authentication barriers, credentials, and non-public data are not accessed.",
             "Deep-web and dark-web coverage is not comprehensive. Only explicitly configured, lawful threat-intelligence providers can be queried.",
