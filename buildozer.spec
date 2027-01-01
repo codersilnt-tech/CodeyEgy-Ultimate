@@ -18,6 +18,7 @@ android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 android.debug_artifact = apk
 p4a.bootstrap = sdl2
+p4a.branch = v2024.01.21
 log_level = 2
 
 [buildozer]
