@@ -17,15 +17,12 @@ from kivy.uix.textinput import TextInput
 
 from codyegy.core import assess_website, osint_lookup, save_report
 
-REPORT_DIR = Path(__file__).resolve().parent / "reports"
-
-
 class CodyEgyApp(App):
     def build(self):
         self.title = "CodyEgy Ultimate"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
         self.root_box.add_widget(Label(text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.0[/b]\nSecurity Assessment • Public OSINT",
-                                       markup=True, size_hint_y=None, height=dp(64),
+                                       markup=True, size_hint_y=None, height=dp(96),
                                        color=(0.25, 0.82, 1, 1)))
         self.mode = Spinner(text="Website assessment", values=("Website assessment", "Public OSINT"),
                             size_hint_y=None, height=dp(48))
@@ -37,12 +34,12 @@ class CodyEgyApp(App):
         self.kind = Spinner(text="username", values=("username", "email", "phone"),
                             size_hint_y=None, height=dp(44))
         self.root_box.add_widget(self.kind)
-        auth_row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
+        self.auth_row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(8))
         self.auth = CheckBox(size_hint=(None, 1), width=dp(44))
-        auth_row.add_widget(self.auth)
-        auth_row.add_widget(Label(text="I own this site or have written permission to assess it.",
-                                  halign="left", valign="middle"))
-        self.root_box.add_widget(auth_row)
+        self.auth_row.add_widget(self.auth)
+        self.auth_row.add_widget(Label(text="I own this site or have written permission to assess it.",
+                                       halign="left", valign="middle"))
+        self.root_box.add_widget(self.auth_row)
         self.run_button = Button(text="Run assessment", size_hint_y=None, height=dp(50))
         self.run_button.bind(on_release=self.run_task)
         self.root_box.add_widget(self.run_button)
@@ -57,9 +54,10 @@ class CodyEgyApp(App):
         website = value == "Website assessment"
         self.query.hint_text = ("https://your-authorized-domain.example" if website
                                 else "Enter username, email or international phone number")
-        self.kind.opacity = 0 if website else 1
+        self.kind.height = dp(0) if website else dp(44)
         self.kind.disabled = website
-        self.auth.opacity = 1 if website else 0
+        self.auth_row.height = dp(42) if website else dp(0)
+        self.auth_row.disabled = not website
         self.auth.disabled = not website
 
     def run_task(self, _button):
@@ -73,16 +71,18 @@ class CodyEgyApp(App):
             return
         self.run_button.disabled = True
         self.status.text = "Working…"
-        worker = threading.Thread(target=self._worker, args=(website, value), daemon=True)
+        kind = self.kind.text
+        self.report_dir = Path(self.user_data_dir) / "reports"
+        worker = threading.Thread(target=self._worker, args=(website, value, kind), daemon=True)
         worker.start()
 
-    def _worker(self, website, value):
+    def _worker(self, website, value, kind):
         try:
             if website:
                 data = assess_website(value, authorized=True)
             else:
-                data = osint_lookup(self.kind.text, value)
-            report_path = save_report(data, str(REPORT_DIR))
+                data = osint_lookup(kind, value)
+            report_path = save_report(data, str(self.report_dir))
             lines = [f"Report saved: {report_path}", ""]
             if "findings" in data:
                 lines.append(f"Target: {data.get('target', value)}")
