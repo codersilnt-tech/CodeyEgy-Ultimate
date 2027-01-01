@@ -118,7 +118,11 @@ constitute a full penetration test or prove that a vulnerability is absent.
             parser.error("Website assessment requires --authorized confirmation.")
         data = assess_website(args.url, authorized=True)
     else:
-        data = osint_lookup(args.command, args.value)
+        allow_search = True
+        if args.command in ('email', 'phone'):
+            answer = input('This query will be sent to a public search provider. Continue? Type YES: ').strip()
+            allow_search = answer == 'YES'
+        data = osint_lookup(args.command, args.value, allow_external_search=allow_search)
     show(data)
     print("\n[+] Report:", save_report(data))
 
