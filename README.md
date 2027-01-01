@@ -1,115 +1,111 @@
-# CodyEgy Ultimate
+# CodyEgy Ultimate 4.0
 
-**Security Assessment • Public-Source OSINT • Exposure Intelligence**
+**coder4silnt • Security Assessment • Public-Source OSINT**
 
-CodyEgy is a Python toolkit with a Termux/Linux CLI, a PySide6 desktop GUI, JSON reporting, passive website configuration checks, and public-source OSINT search helpers. The project is structured for GitHub and contribution.
+CodyEgy is a shared Python engine with three front ends: an interactive, branded terminal workspace for Termux/Linux, a PySide6 desktop GUI for Linux, and a Kivy Android application. Reports are stored locally.
 
-> Important: CodyEgy does not and cannot search every website, every social platform, or the entire deep/dark web. It uses listed public search endpoints and optional provider APIs. Provider coverage, availability, and licensing vary. A search result is not identity verification.
+> **Scope:** this is a defensive assessment and public-source research toolkit. It does not guarantee exhaustive coverage of the internet, deep web, or dark web. Search links are leads, not verified identities. Only assess websites and data you own or are explicitly authorized to assess.
 
-## Features
+## Brand identity
 
-- **Website assessment:** DNS resolution, HTTP response observations, security-header presence, cookie attribute observations, and TLS certificate checks.
-- **Risk ordering:** findings are sorted Critical → High → Medium → Low → Info. Current passive checks do not claim validated exploitable vulnerabilities and do not assign CVSS scores.
-- **Username OSINT:** public search links for major search engines and selected public platforms (GitHub, Reddit, Instagram-indexed pages, TikTok-indexed pages, X, YouTube, Twitch, Pinterest, Medium).
-- **Email OSINT:** public search links and optional official Have I Been Pwned breach lookup when the user configures their own API key.
-- **Phone OSINT:** public search links and optional numbering-plan metadata via `phonenumbers`. Metadata does not identify a subscriber.
-- **Reports:** local JSON reports; no report is uploaded automatically.
-- **GUI:** PySide6 desktop interface (`gui.py`).
+The project uses the glowing blue wolf with a red/blue eye treatment and the **coder4silnt** signature. The source artwork is `assets/coder4silnt-wolf.svg`; the terminal uses a compact wolf banner, and the Linux GUI displays the SVG mark.
 
-## What is not included
+## Current capabilities
 
-- No guarantee of exhaustive coverage of the public internet, deep web, or dark web.
-- No scraping behind logins, access-control bypass, credential stuffing, password collection, or stolen credential dumps.
-- No exploitation, destructive testing, brute force, or data extraction.
-- No automatic claim that a profile belongs to a particular person.
-- No Android APK binary is included in this repository yet. Android packaging is a separate build target and must be built and tested before release.
+- Passive website configuration review: DNS resolution, HTTP observations, security headers, cookie attributes, and TLS certificate validity/expiry.
+- Findings ordered by severity, with evidence and remediation guidance. Missing headers are observations, not automatically exploitable vulnerabilities.
+- Public-source OSINT helpers for usernames, emails, and international phone numbers.
+- Optional Have I Been Pwned API check for an email address when the user configures their own API key.
+- Optional phone numbering-plan metadata; this does not identify a subscriber.
+- Local JSON reports and report browsing in the terminal and desktop GUI.
+- Interactive terminal menu with colored panels, tables, prompts, and graceful plain-terminal fallback.
+- Linux desktop GUI and Android Kivy front end share the same `codyegy.core` engine.
+
+## Explicit limitations
+
+- No full web crawler, authenticated testing, exploit validation, brute force, credential stuffing, or data extraction.
+- No collection or display of stolen passwords or private personal records.
+- No claim of complete dark-web/deep-web visibility.
+- No automatic proof that an online profile belongs to a named person.
+- The website module is a passive configuration review, not a full penetration test; it does not establish CVSS-rated vulnerabilities.
 
 ## Requirements
 
 - Python 3.10+
-- Termux: Python package from the Termux repositories.
-- Desktop GUI: PySide6 on a supported desktop OS.
-- Optional phone metadata: `phonenumbers`.
+- Termux or Linux for the CLI.
+- Linux desktop GUI: PySide6.
+- Optional: `phonenumbers` for phone numbering-plan metadata.
+- Android APK: built through the documented Buildozer workflow; a debug build must pass CI before it is considered available.
 
-## Termux installation
+## Termux
 
 ```bash
 pkg update && pkg upgrade -y
 pkg install python git -y
 git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
-cd CodyEgy
-python codyegy.py --help
-```
-
-Run OSINT helpers:
-
-```bash
-python codyegy.py username example_user
-python codyegy.py email test@example.com
-python codyegy.py phone +201000000000
-```
-
-Website configuration review (only a site you own or are explicitly authorized to assess):
-
-```bash
-python codyegy.py scan https://your-authorized-domain.example --authorized
-```
-
-## Android APK (initial build foundation)
-
-The Kivy Android interface shares the existing `codyegy.core` engine. Build instructions
-and the GitHub Actions artifact workflow are documented in [mobile/README.md](mobile/README.md).
-A debug APK is produced by CI only after a successful Android build; no prebuilt APK is committed.
-
-## Desktop GUI
-
-```bash
-python -m venv .venv
-# Linux/macOS
-source .venv/bin/activate
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+cd CodeyEgy-Ultimate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -e .
+python -m pip install phonenumbers
+codyegy
+```
+
+The interactive menu offers website assessment, username/email/phone OSINT, and saved reports.
+
+Direct commands remain available:
+
+```bash
+codyegy --help
+codyegy username example_user
+codyegy email test@example.com
+codyegy phone +201000000000
+codyegy scan https://your-authorized-domain.example --authorized
+```
+
+The `--authorized` flag is an explicit confirmation gate, not a substitute for permission.
+
+## Linux desktop GUI
+
+```bash
+git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
+cd CodeyEgy-Ultimate
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[desktop,osint]"
 python gui.py
 ```
 
-## Optional breach exposure lookup (email)
+## Android APK
 
-CodyEgy can call the official Have I Been Pwned API for an email address if you supply your own API key. Obtain a key from the provider directly. Never commit the key.
+The Kivy front end is in `main.py`; the Buildozer configuration is `mobile/buildozer.spec`. See [mobile/README.md](mobile/README.md). The APK is not considered released until the Android Actions workflow completes successfully and its artifact is checked on a real Android device.
 
-Linux/macOS/Termux session:
+## Optional email exposure lookup
+
+Obtain an API key directly from Have I Been Pwned and keep it private:
 
 ```bash
 export HIBP_API_KEY='YOUR_PERSONAL_API_KEY'
-python codyegy.py email you@example.com
+codyegy email you@example.com
 ```
 
-PowerShell:
+Without the key, the provider is reported as `not_configured`; no breach search is claimed.
 
-```powershell
-$env:HIBP_API_KEY = 'YOUR_PERSONAL_API_KEY'
-python codyegy.py email you@example.com
-```
+## Reports and privacy
 
-If the key is not configured, the provider status is `not_configured`; the program does not pretend a breach search occurred. Provider terms, rate limits, and API pricing/eligibility apply.
+Reports are saved under `reports/` and may contain the query or target URL. Treat them as sensitive local files. They are not uploaded automatically; do not commit them.
 
-## Reports
-
-JSON reports are saved in `reports/`. Reports may contain the queried username, email, phone number, or target URL. Treat them as sensitive local files and do not commit them. The default `.gitignore` excludes report JSON files.
-
-## Security and authorization
-
-Only assess websites you own or have explicit written permission to assess. The current website module is a passive configuration review, not a full penetration test. A missing header is an observation, not automatically a vulnerability. Validate findings manually before remediation or severity escalation.
-
-See [SECURITY.md](SECURITY.md), [docs/SOURCES.md](docs/SOURCES.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
-
-## Development
+## Tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the unit tests on Python 3.10–3.12.
+GitHub Actions runs the unit tests on supported Python versions. GUI rendering and Android packaging also require platform-specific smoke tests.
+
+## Security
+
+Read [SECURITY.md](SECURITY.md) before reporting a suspected issue. Use only authorized targets and lawful public sources.
 
 ## License
 
