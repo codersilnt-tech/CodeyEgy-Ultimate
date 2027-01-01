@@ -43,7 +43,7 @@ Inside Debian:
 
 ```bash
 apt update
-apt install -y python3 python3-kivy python3-venv git
+apt install -y python3 python3-kivy python3-pil python3-venv git
 git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
 cd CodeyEgy-Ultimate
 export DISPLAY=:1
