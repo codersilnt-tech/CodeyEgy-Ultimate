@@ -2,6 +2,8 @@
 
 **coder4silnt • Security Assessment • Public-Source OSINT**
 
+![coder4silnt glowing wolf](assets/coder4silnt-wolf.svg)
+
 CodyEgy is a shared Python engine with three front ends: an interactive, branded terminal workspace for Termux/Linux, a PySide6 desktop GUI for Linux, and a Kivy Android application. Reports are stored locally.
 
 > **Scope:** this is a defensive assessment and public-source research toolkit. It does not guarantee exhaustive coverage of the internet, deep web, or dark web. Search links are leads, not verified identities. Only assess websites and data you own or are explicitly authorized to assess.
