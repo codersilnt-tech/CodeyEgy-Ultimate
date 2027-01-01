@@ -643,10 +643,47 @@ def _search_with_bing_rss(query):
     return [x for x in results if x.get("url")]
 
 
+def _phone_search_variants(value):
+    """Return exact international and national digit forms for relevance checks."""
+    digits = re.sub(r"\D", "", value)
+    variants = {digits}
+    if digits.startswith("00"):
+        digits = digits[2:]
+        variants.add(digits)
+    if digits.startswith("20") and len(digits) > 2:
+        variants.add("0" + digits[2:])
+        variants.add("0020" + digits[2:])
+    return variants
+
+
+def _phone_result_matches(result, value):
+    """Only retain phone-search results whose visible title/snippet contains the full number."""
+    variants = _phone_search_variants(value)
+    text = " ".join(str(result.get(key) or "") for key in ("title", "snippet"))
+    for match in re.finditer(r"(?<!\w)\+?\d[\d\s().-]{5,}\d(?!\w)", text):
+        candidate = re.sub(r"\D", "", match.group(0))
+        if candidate in variants:
+            return True
+    return False
+
+
+def _phone_search_queries(value):
+    """Build bounded exact queries for international and common Egyptian national forms."""
+    digits = re.sub(r"\D", "", value)
+    if digits.startswith("00"):
+        digits = digits[2:]
+    international = "+" + digits if digits else value
+    queries = [international]
+    if digits.startswith("20") and len(digits) > 2:
+        national = "0" + digits[2:]
+        queries.extend([national, "0020" + digits[2:]])
+    return list(dict.fromkeys('"' + item + '"' for item in queries))
+
+
 def _public_web_search(kind, value):
-    """Try real search providers in order; report failures instead of pretending links were checked."""
+    """Try public providers with bounded phone formats; retain only exact visible matches."""
     import os
-    query = '"' + value + '"'
+    queries = _phone_search_queries(value) if kind == "phone" else ['"' + value + '"']
     configured = []
     for name, env_name, searcher in (
         ("Tavily", "TAVILY_API_KEY", _search_with_tavily),
@@ -656,35 +693,65 @@ def _public_web_search(kind, value):
         key = os.environ.get(env_name, "").strip()
         if key:
             configured.append((name, lambda q, fn=searcher, k=key: fn(q, k)))
-    attempts = configured + [
+    providers = configured + [
         ("DuckDuckGo", _search_with_duckduckgo),
         ("Bing RSS", _search_with_bing_rss),
     ]
     failures = []
-    for provider, searcher in attempts:
-        try:
-            results = searcher(query)
-            if results:
-                return {
-                    "provider": provider, "status": "found", "mode": "public_search",
-                    "results": results[:8], "result_count": len(results[:8]),
-                    "attempts": failures,
-                    "note": "Search results are leads only and do not prove identity or account ownership.",
-                }
+    saw_irrelevant_results = False
+    for provider, searcher in providers:
+        matched = []
+        raw_count = 0
+        provider_errors = []
+        for query in queries:
+            try:
+                results = searcher(query) or []
+                raw_count += len(results)
+                if kind == "phone":
+                    matched.extend(item for item in results if _phone_result_matches(item, value))
+                else:
+                    matched.extend(results)
+            except urllib.error.HTTPError as exc:
+                status = "rate_limited" if exc.code == 429 else (
+                    "blocked" if exc.code in (401, 403, 503) else "provider_error"
+                )
+                provider_errors.append({"status": status, "http_status": exc.code})
+            except Exception as exc:
+                provider_errors.append({"status": "provider_error", "detail": type(exc).__name__})
+        unique = []
+        seen_urls = set()
+        for item in matched:
+            url = item.get("url")
+            key = url or (item.get("title"), item.get("snippet"))
+            if key not in seen_urls:
+                seen_urls.add(key)
+                unique.append(item)
+        if unique:
+            return {
+                "provider": provider, "status": "found", "mode": "public_search",
+                "results": unique[:8], "result_count": len(unique[:8]),
+                "attempts": failures,
+                "note": "Results are public-web leads only; a number match does not prove account ownership.",
+                "query_variants_used": len(queries) if kind == "phone" else 1,
+            }
+        if raw_count:
+            saw_irrelevant_results = True
+            failures.append({"provider": provider, "status": "irrelevant_results",
+                             "result_count": raw_count})
+        elif provider_errors:
+            failures.append({"provider": provider, **provider_errors[-1]})
+        else:
             failures.append({"provider": provider, "status": "no_results"})
-        except urllib.error.HTTPError as exc:
-            status = "rate_limited" if exc.code == 429 else (
-                "blocked" if exc.code in (401, 403, 503) else "provider_error"
-            )
-            failures.append({"provider": provider, "status": status, "http_status": exc.code})
-        except Exception as exc:
-            failures.append({"provider": provider, "status": "provider_error",
-                             "detail": type(exc).__name__})
+    final_status = "no_relevant_matches" if saw_irrelevant_results else (
+        "all_providers_failed" if failures else "no_provider_available"
+    )
     return {
         "provider": failures[-1]["provider"] if failures else "none",
-        "status": "all_providers_failed" if failures else "no_provider_available",
+        "status": final_status,
         "results": [], "result_count": 0, "attempts": failures,
-        "note": "No search results were retrieved. Search links below are not checked.",
+        "note": ("Providers returned pages, but none visibly contained the full queried number."
+                 if saw_irrelevant_results else
+                 "No search results were retrieved. Search links below are not checked."),
     }
 
 def osint_lookup(kind: str, value: str, allow_external_search: bool = False):
@@ -700,6 +767,8 @@ def osint_lookup(kind: str, value: str, allow_external_search: bool = False):
             raise ValueError("Invalid email format")
     elif kind == "phone":
         value = re.sub(r"[^\d+]", "", value)
+        if value.startswith("00"):
+            value = "+" + value[2:]
         if not re.fullmatch(r"\+?\d{7,15}", value):
             raise ValueError("Use an international phone format, e.g. +201XXXXXXXXX")
     else:
@@ -732,7 +801,8 @@ def osint_lookup(kind: str, value: str, allow_external_search: bool = False):
     if kind == "phone":
         try:
             import phonenumbers
-            number = phonenumbers.parse(value, None)
+            parse_value = "+" + value[2:] if value.startswith("00") else value
+            number = phonenumbers.parse(parse_value, None)
             result["phone_metadata"] = {
                 "valid": phonenumbers.is_valid_number(number),
                 "possible": phonenumbers.is_possible_number(number),

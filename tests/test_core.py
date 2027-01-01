@@ -11,6 +11,8 @@ from codyegy.core import (
     osint_lookup,
     redact_url,
     save_report,
+    _phone_result_matches,
+    _phone_search_queries,
 )
 
 
@@ -165,6 +167,42 @@ class CoreTests(unittest.TestCase):
         result = osint_lookup("phone", "+201000000000")
         self.assertEqual(result["type"], "phone")
         self.assertEqual(result["query"], "+201000000000")
+
+    def test_phone_00_prefix_is_normalized_to_plus(self):
+        result = osint_lookup("phone", "0020123456789")
+        self.assertEqual(result["query"], "+20123456789")
+
+    def test_phone_search_builds_international_and_egyptian_national_queries(self):
+        queries = _phone_search_queries("+201012345678")
+        self.assertEqual(queries, ['"+201012345678"', '"01012345678"', '"00201012345678"'])
+
+    def test_phone_relevance_accepts_exact_egyptian_national_format(self):
+        result = {"title": "Contact number", "snippet": "Call 010 1234 5678"}
+        self.assertTrue(_phone_result_matches(result, "+201012345678"))
+        unrelated = {"title": "Contact number", "snippet": "Call 010 1234 5679"}
+        self.assertFalse(_phone_result_matches(unrelated, "+201012345678"))
+
+    @patch("codyegy.core._search_with_bing_rss", return_value=[
+        {"title": "Cheap flights from Cairo", "url": "https://example.org/flights",
+         "snippet": "Compare flight prices and book online."}
+    ])
+    @patch("codyegy.core._search_with_duckduckgo", side_effect=RuntimeError("blocked"))
+    def test_phone_search_rejects_irrelevant_search_results(self, _ddg, _bing):
+        result = osint_lookup("phone", "+20123456789", allow_external_search=True)
+        search = result["public_web_search"]
+        self.assertEqual(search["status"], "no_relevant_matches")
+        self.assertEqual(search["results"], [])
+        self.assertEqual(search["attempts"][-1]["status"], "irrelevant_results")
+
+    @patch("codyegy.core._search_with_bing_rss", return_value=[
+        {"title": "Contact: +20 123 456 789", "url": "https://example.org/contact",
+         "snippet": "Call +20 123 456 789 for details."}
+    ])
+    @patch("codyegy.core._search_with_duckduckgo", side_effect=RuntimeError("blocked"))
+    def test_phone_search_keeps_exact_number_matches(self, _ddg, _bing):
+        result = osint_lookup("phone", "+20123456789", allow_external_search=True)
+        self.assertEqual(result["public_web_search"]["status"], "found")
+        self.assertEqual(result["public_web_search"]["result_count"], 1)
 
     def test_phone_rejects_short_input(self):
         with self.assertRaises(ValueError):
