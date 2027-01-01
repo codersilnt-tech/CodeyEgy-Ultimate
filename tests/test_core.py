@@ -2,6 +2,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
+import urllib.error
 
 from codyegy.core import (
     assess_website,
@@ -46,13 +48,37 @@ class CoreTests(unittest.TestCase):
         self.assertNotIn("private", redacted)
 
     def test_username_sources_are_explicitly_unverified(self):
-        result = osint_lookup("username", "@coder_test")
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = json.dumps({
+            "html_url": "https://github.com/coder_test",
+            "type": "User",
+            "public_repos": 3,
+            "created_at": "2020-01-01T00:00:00Z",
+        }).encode("utf-8")
+        with patch("codyegy.core.urllib.request.urlopen", return_value=response):
+            result = osint_lookup("username", "@coder_test")
         names = {item["name"] for item in result["sources"]}
         self.assertEqual(result["query"], "coder_test")
         self.assertIn("GitHub users", names)
         self.assertIn("Reddit", names)
         self.assertTrue(result["limitations"])
         self.assertTrue(all(item["status"] == "not_checked" for item in result["sources"]))
+        self.assertEqual(result["provider_checks"][0]["provider"], "GitHub")
+        self.assertEqual(result["provider_checks"][0]["status"], "found")
+        self.assertEqual(result["provider_checks"][0]["public_repos"], 3)
+
+    def test_github_username_check_reports_not_found(self):
+        error = urllib.error.HTTPError(
+            "https://api.github.com/users/missing_user",
+            404,
+            "Not Found",
+            {},
+            None,
+        )
+        with patch("codyegy.core.urllib.request.urlopen", side_effect=error):
+            result = osint_lookup("username", "missing_user")
+        self.assertEqual(result["provider_checks"][0]["status"], "not_found")
 
     def test_username_rejects_unsupported_characters(self):
         with self.assertRaises(ValueError):
