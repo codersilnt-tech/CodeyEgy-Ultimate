@@ -39,7 +39,7 @@ def header():
         return
     console.print(Panel.fit(
         Text(WOLF, style="bold bright_cyan") +
-        Text("\n  CODYEGY ULTIMATE 4.2", style="bold white") +
+        Text("\n  CODYEGY ULTIMATE 5.0", style="bold white") +
         Text("\n  coder4silnt  •  Security & Intelligence", style="bright_blue"),
         border_style="bright_cyan", box=box.DOUBLE, padding=(0, 2)
     ))
