@@ -19,6 +19,16 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             assess_website("https://example.org", authorized=False)
 
+    @patch("codyegy.core.request_headers", return_value=(200, "http://example.org/", {"Server": "test"}))
+    @patch("codyegy.core.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("203.0.113.10", 0))])
+    def test_passive_assessment_reports_missing_security_headers(self, _dns, _request):
+        result = assess_website("http://example.org", authorized=True)
+        titles = {finding["title"] for finding in result["findings"]}
+        self.assertEqual(result["assessment_type"], "passive_http_tls_configuration_review")
+        self.assertIn("HTTPS not used after request", titles)
+        self.assertIn("Missing Content-Security-Policy", titles)
+        self.assertEqual(result["evidence"]["http_status"], 200)
+
     def test_normalize_url_adds_https(self):
         self.assertEqual(normalize_url("example.org"), "https://example.org/")
 
