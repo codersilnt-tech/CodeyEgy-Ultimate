@@ -38,7 +38,8 @@ def render_wolf_mark(output_path, size=512):
     except OSError: font=ImageFont.load_default()
     label="CODER4SILNT"; box=d.textbbox((0,0),label,font=font)
     d.text(((dims-(box[2]-box[0]))//2,461*scale),label,font=font,fill="#9deaff")
-    im=im.resize((size,size),Image.Resampling.LANCZOS)
+    resampling = getattr(Image, "Resampling", Image)
+    im = im.resize((size, size), resampling.LANCZOS)
     target=Path(output_path); target.parent.mkdir(parents=True,exist_ok=True)
     im.save(target,format="PNG",optimize=True)
     return target
