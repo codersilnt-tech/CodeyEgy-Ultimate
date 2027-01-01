@@ -5,7 +5,7 @@ package.domain = tech.codersilnt
 source.dir = ..
 source.include_exts = py,kv,json,md
 source.exclude_dirs = .git,.venv,venv,tests,reports,__pycache__,.buildozer,bin,dist,build,.pytest_cache,.mypy_cache
-version = 4.1.0
+version = 4.2.0
 requirements = python3==3.12.9,hostpython3==3.12.9,kivy,phonenumbers
 orientation = portrait
 fullscreen = 0
