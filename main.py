@@ -22,6 +22,7 @@ from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 
 from codyegy.core import assess_website, osint_lookup, save_report
+from codyegy.wolf import render_wolf_mark
 
 
 class CodyEgyApp(App):
@@ -40,18 +41,24 @@ class CodyEgyApp(App):
             self._background = Rectangle(pos=self.root_box.pos, size=self.root_box.size)
         self.root_box.bind(pos=self._sync_background, size=self._sync_background)
 
-        # The SVG is the repository's official coder4silnt wolf mark.
+        # Render the wolf badge to PNG: Kivy's default Android/SDL2
+        # image providers do not reliably decode SVG files.
         brand_row = BoxLayout(
             orientation="horizontal", size_hint_y=None, height=dp(116),
             spacing=dp(12), padding=(dp(4), dp(4)),
         )
-        logo_path = Path(__file__).resolve().parent / "assets" / "coder4silnt-wolf.svg"
-        if logo_path.is_file():
+        try:
+            logo_path = Path(self.user_data_dir) / "coder4silnt-wolf.png"
+            if not logo_path.is_file():
+                render_wolf_mark(logo_path, size=512)
             self.logo = Image(
                 source=str(logo_path), size_hint=(None, 1), width=dp(108),
                 allow_stretch=True, keep_ratio=True,
             )
             brand_row.add_widget(self.logo)
+        except Exception:
+            # Preserve a usable interface if image rendering fails unexpectedly.
+            self.logo = None
         brand = Label(
             text="[b]CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.2[/b]\n[size=12sp]SECURITY ASSESSMENT  •  PUBLIC OSINT[/size]",
             markup=True, font_size="19sp",
