@@ -667,13 +667,23 @@ def _phone_result_matches(result, value):
     return False
 
 
+def _phone_search_queries(value):
+    """Build bounded exact queries for international and common Egyptian national forms."""
+    digits = re.sub(r"\\D", "", value)
+    if digits.startswith("00"):
+        digits = digits[2:]
+    international = "+" + digits if digits else value
+    queries = [international]
+    if digits.startswith("20") and len(digits) > 2:
+        national = "0" + digits[2:]
+        queries.extend([national, "0020" + digits[2:]])
+    return list(dict.fromkeys('"' + item + '"' for item in queries))
+
+
 def _public_web_search(kind, value):
-    """Try real search providers; reject irrelevant phone results instead of calling them matches."""
+    """Try public providers with bounded phone formats; retain only exact visible matches."""
     import os
-    query_value = value
-    if kind == "phone" and query_value.startswith("00"):
-        query_value = "+" + query_value[2:]
-    query = '"' + query_value + '"'
+    queries = _phone_search_queries(value) if kind == "phone" else ['"' + value + '"']
     configured = []
     for name, env_name, searcher in (
         ("Tavily", "TAVILY_API_KEY", _search_with_tavily),
@@ -683,39 +693,55 @@ def _public_web_search(kind, value):
         key = os.environ.get(env_name, "").strip()
         if key:
             configured.append((name, lambda q, fn=searcher, k=key: fn(q, k)))
-    attempts = configured + [
+    providers = configured + [
         ("DuckDuckGo", _search_with_duckduckgo),
         ("Bing RSS", _search_with_bing_rss),
     ]
     failures = []
     saw_irrelevant_results = False
-    for provider, searcher in attempts:
-        try:
-            results = searcher(query)
-            if results and kind == "phone":
-                relevant = [item for item in results if _phone_result_matches(item, value)]
-                if not relevant:
-                    saw_irrelevant_results = True
-                    failures.append({"provider": provider, "status": "irrelevant_results",
-                                     "result_count": len(results)})
-                    continue
-                results = relevant
-            if results:
-                return {
-                    "provider": provider, "status": "found", "mode": "public_search",
-                    "results": results[:8], "result_count": len(results[:8]),
-                    "attempts": failures,
-                    "note": "Results are public-web leads only; a number match does not prove account ownership.",
-                }
+    for provider, searcher in providers:
+        matched = []
+        raw_count = 0
+        provider_errors = []
+        for query in queries:
+            try:
+                results = searcher(query) or []
+                raw_count += len(results)
+                if kind == "phone":
+                    matched.extend(item for item in results if _phone_result_matches(item, value))
+                else:
+                    matched.extend(results)
+            except urllib.error.HTTPError as exc:
+                status = "rate_limited" if exc.code == 429 else (
+                    "blocked" if exc.code in (401, 403, 503) else "provider_error"
+                )
+                provider_errors.append({"status": status, "http_status": exc.code})
+            except Exception as exc:
+                provider_errors.append({"status": "provider_error", "detail": type(exc).__name__})
+        unique = []
+        seen_urls = set()
+        for item in matched:
+            url = item.get("url")
+            key = url or (item.get("title"), item.get("snippet"))
+            if key not in seen_urls:
+                seen_urls.add(key)
+                unique.append(item)
+        if unique:
+            return {
+                "provider": provider, "status": "found", "mode": "public_search",
+                "results": unique[:8], "result_count": len(unique[:8]),
+                "attempts": failures,
+                "note": "Results are public-web leads only; a number match does not prove account ownership.",
+                "query_variants_used": len(queries) if kind == "phone" else 1,
+            }
+        if raw_count:
+            saw_irrelevant_results = True
+            failures.append({"provider": provider, "status": "irrelevant_results",
+                             "result_count": raw_count})
+        elif provider_errors:
+            failures.append({"provider": provider, **provider_errors[-1]})
+        else:
             failures.append({"provider": provider, "status": "no_results"})
-        except urllib.error.HTTPError as exc:
-            status = "rate_limited" if exc.code == 429 else (
-                "blocked" if exc.code in (401, 403, 503) else "provider_error"
-            )
-            failures.append({"provider": provider, "status": status, "http_status": exc.code})
-        except Exception as exc:
-            failures.append({"provider": provider, "status": "provider_error",
-                             "detail": type(exc).__name__})
     final_status = "no_relevant_matches" if saw_irrelevant_results else (
         "all_providers_failed" if failures else "no_provider_available"
     )
