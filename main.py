@@ -104,6 +104,24 @@ class CodyEgyApp(App):
                 lines.append("Public-source OSINT search helpers")
                 for item in data.get("sources", []):
                     lines.append(f"{item['name']}: {item['url']}")
+                for check in data.get("provider_checks", []):
+                    lines.append(f"Provider check: {check.get('provider')} — {check.get('status')}")
+                    if check.get("profile_url"):
+                        lines.append("Profile: " + check["profile_url"])
+                    if check.get("breach_count") is not None:
+                        lines.append(f"Breaches reported: {check['breach_count']}")
+                    if check.get("note"):
+                        lines.append("Note: " + check["note"])
+                    if check.get("detail"):
+                        lines.append("Detail: " + check["detail"])
+                    for breach in check.get("breaches", [])[:10]:
+                        lines.append(f"• {breach.get('name', 'Unknown breach')} ({breach.get('breach_date', 'date unavailable')})")
+                if data.get("phone_metadata"):
+                    meta = data["phone_metadata"]
+                    lines.append("Phone numbering metadata:")
+                    for key in ("valid", "possible", "region", "country_code", "international_format", "note", "status"):
+                        if key in meta:
+                            lines.append(f"{key}: {meta[key]}")
                 for item in data.get("limitations", []):
                     lines.append("Note: " + item)
             result = "\n".join(lines)
