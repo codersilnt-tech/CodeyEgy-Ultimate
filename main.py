@@ -24,7 +24,7 @@ class CodyEgyApp(App):
     def build(self):
         self.title = "CodyEgy Ultimate"
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
-        self.root_box.add_widget(Label(text="[b]CodyEgy Ultimate[/b]\nSecurity Assessment • Public OSINT",
+        self.root_box.add_widget(Label(text="[b]🐺  CODER4SILNT[/b]\n[b]CodyEgy Ultimate 4.0[/b]\nSecurity Assessment • Public OSINT",
                                        markup=True, size_hint_y=None, height=dp(64),
                                        color=(0.25, 0.82, 1, 1)))
         self.mode = Spinner(text="Website assessment", values=("Website assessment", "Public OSINT"),
