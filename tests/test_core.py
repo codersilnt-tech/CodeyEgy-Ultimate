@@ -29,7 +29,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(result["assessment_type"], "authorized_bounded_surface_and_configuration_assessment")
         self.assertIn("HTTPS not used after request", titles)
         self.assertIn("Missing Content-Security-Policy", titles)
-        self.assertEqual(result["evidence"]["http_status"], 200)
+        self.assertEqual(result["evidence"]["http"]["status"], 200)
 
     @patch("codyegy.core._probe_ports", return_value=[
         {"port": 22, "service": "SSH", "state": "open", "banner": "SSH-2.0-OpenSSH_9.6"},
