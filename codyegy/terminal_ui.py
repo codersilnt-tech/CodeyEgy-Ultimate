@@ -178,7 +178,7 @@ def interactive_menu():
             menu = Table(box=box.SIMPLE, show_header=False, pad_edge=False)
             menu.add_column("Key", style="bold bright_cyan", width=5)
             menu.add_column("Workspace", style="white")
-            menu.add_row("1", "Website security assessment")
+            menu.add_row("1", "Authorized network surface assessment")
             menu.add_row("2", "Username OSINT")
             menu.add_row("3", "Email OSINT")
             menu.add_row("4", "Phone OSINT")
@@ -187,7 +187,7 @@ def interactive_menu():
             console.print(menu)
             choice = Prompt.ask("\n[bold cyan]Select an operation[/bold cyan]", choices=["1","2","3","4","5","0"], default="1")
         else:
-            print("  1  Website security assessment\n  2  Username OSINT\n  3  Email OSINT\n  4  Phone OSINT\n  5  Saved reports\n  0  Exit")
+            print("  1  Authorized network surface assessment\n  2  Username OSINT\n  3  Email OSINT\n  4  Phone OSINT\n  5  Saved reports\n  0  Exit")
             choice = input("\nSelect an operation [1]: ").strip() or "1"
         if choice == "0":
             if RICH: console.print("[bright_cyan]Stay sharp, coder4silnt. The wolf is offline.[/bright_cyan]")
