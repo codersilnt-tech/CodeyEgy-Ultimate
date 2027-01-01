@@ -346,6 +346,110 @@ def _search_url(base: str, query: str) -> str:
     return base.format(q=urllib.parse.quote(query, safe=""))
 
 
+PUBLIC_OSINT_PLATFORMS = [
+    ("Facebook", "facebook.com"),
+    ("Instagram", "instagram.com"),
+    ("TikTok", "tiktok.com"),
+    ("Snapchat", "snapchat.com"),
+    ("YouTube", "youtube.com"),
+    ("X", "x.com"),
+    ("LinkedIn", "linkedin.com"),
+    ("Reddit", "reddit.com"),
+    ("GitHub", "github.com"),
+    ("GitLab", "gitlab.com"),
+    ("Pinterest", "pinterest.com"),
+    ("Tumblr", "tumblr.com"),
+    ("Medium", "medium.com"),
+    ("Substack", "substack.com"),
+    ("Twitch", "twitch.tv"),
+    ("Kick", "kick.com"),
+    ("Discord", "discord.com"),
+    ("Telegram", "t.me"),
+    ("Mastodon", "mastodon.social"),
+    ("Threads", "threads.net"),
+    ("Bluesky", "bsky.app"),
+    ("Quora", "quora.com"),
+    ("Stack Overflow", "stackoverflow.com"),
+    ("Hacker News", "news.ycombinator.com"),
+    ("Product Hunt", "producthunt.com"),
+    ("Behance", "behance.net"),
+    ("Dribbble", "dribbble.com"),
+    ("DeviantArt", "deviantart.com"),
+    ("ArtStation", "artstation.com"),
+    ("Flickr", "flickr.com"),
+    ("Vimeo", "vimeo.com"),
+    ("Dailymotion", "dailymotion.com"),
+    ("SoundCloud", "soundcloud.com"),
+    ("Spotify", "open.spotify.com"),
+    ("Bandcamp", "bandcamp.com"),
+    ("Last.fm", "last.fm"),
+    ("Mixcloud", "mixcloud.com"),
+    ("Goodreads", "goodreads.com"),
+    ("Letterboxd", "letterboxd.com"),
+    ("IMDb", "imdb.com"),
+    ("Steam", "steamcommunity.com"),
+    ("Xbox", "xbox.com"),
+    ("PlayStation", "playstation.com"),
+    ("Roblox", "roblox.com"),
+    ("Minecraft", "minecraft.net"),
+    ("Itch.io", "itch.io"),
+    ("Keybase", "keybase.io"),
+    ("ORCID", "orcid.org"),
+    ("ResearchGate", "researchgate.net"),
+    ("Academia", "academia.edu"),
+    ("Google Groups", "groups.google.com"),
+    ("Google Sites", "sites.google.com"),
+    ("About.me", "about.me"),
+    ("Gravatar", "gravatar.com"),
+    ("Linktree", "linktr.ee"),
+    ("Beacons", "beacons.ai"),
+    ("Carrd", "carrd.co"),
+    ("Wattpad", "wattpad.com"),
+    ("Archive.org", "archive.org"),
+    ("Pastebin", "pastebin.com"),
+    ("Gist", "gist.github.com"),
+    ("CodePen", "codepen.io"),
+    ("Replit", "replit.com"),
+    ("Glitch", "glitch.com"),
+    ("npm", "npmjs.com"),
+    ("PyPI", "pypi.org"),
+    ("Docker Hub", "hub.docker.com"),
+    ("Hugging Face", "huggingface.co"),
+    ("Kaggle", "kaggle.com"),
+    ("Tableau Public", "public.tableau.com"),
+    ("Foursquare", "foursquare.com"),
+    ("Yelp", "yelp.com"),
+    ("Tripadvisor", "tripadvisor.com"),
+    ("Etsy", "etsy.com"),
+    ("eBay", "ebay.com"),
+    ("Amazon", "amazon.com"),
+    ("Mercari", "mercari.com"),
+    ("Poshmark", "poshmark.com"),
+    ("Depop", "depop.com"),
+    ("Vinted", "vinted.com"),
+    ("Strava", "strava.com"),
+    ("Komoot", "komoot.com"),
+    ("AllTrails", "alltrails.com"),
+    ("MyFitnessPal", "myfitnesspal.com"),
+    ("Duolingo", "duolingo.com"),
+    ("Khan Academy", "khanacademy.org"),
+    ("Coursera", "coursera.org"),
+    ("Udemy", "udemy.com"),
+    ("edX", "edx.org"),
+    ("Prezi", "prezi.com"),
+    ("Slideshare", "slideshare.net"),
+    ("Scribd", "scribd.com"),
+    ("Issuu", "issuu.com"),
+    ("Research Square", "researchsquare.com"),
+    ("Zenodo", "zenodo.org"),
+    ("Figshare", "figshare.com"),
+    ("OSF", "osf.io"),
+    ("OpenStreetMap", "openstreetmap.org"),
+    ("Buy Me a Coffee", "buymeacoffee.com"),
+    ("Patreon", "patreon.com"),
+]
+
+
 def _public_sources(kind: str, value: str):
     quoted = '"' + value + '"'
     sources = [
@@ -372,6 +476,15 @@ def _public_sources(kind: str, value: str):
         sources.append({"name": "Firefox Monitor (manual check)", "url": "https://monitor.mozilla.org/"})
     elif kind == "phone":
         sources.append({"name": "Country/number metadata (format only)", "url": "https://www.google.com/search?q=" + urllib.parse.quote('phone number country code ' + value)})
+    # Broad public-web index coverage: these are search leads, never verified account matches.
+    for platform_name, domain in PUBLIC_OSINT_PLATFORMS:
+        query = f"site:{domain} {quoted}"
+        sources.append({
+            "name": platform_name,
+            "url": _search_url("https://www.google.com/search?q={q}", query),
+            "status": "not_checked",
+            "coverage_note": "Public search-engine query only; profile or identity not verified.",
+        })
     return sources
 
 
@@ -454,7 +567,7 @@ def osint_lookup(kind: str, value: str):
         raise ValueError("Unsupported OSINT type")
 
     result = {
-        "project": "CodyEgy", "version": "4.0.0", "type": kind, "query": value,
+        "project": "CodyEgy", "version": "4.1.0", "type": kind, "query": value,
         "created_utc": utc_now(),
         "sources": [{**src, "status": "not_checked", "coverage_note": "Search link only; no automated account verification."}
                     for src in _public_sources(kind, value)],
