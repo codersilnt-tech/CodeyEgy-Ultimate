@@ -112,10 +112,10 @@ def audit_web_surface(url: str, scope_file: str, *, authorized: bool = False,
         record_redirect("/", status, headers)
         if 200 <= status < 300 and allow_origin == "*" and allow_credentials == "true":
             findings.append(make_finding(
-                title="CORS wildcard origin combined with credentials",
-                severity="HIGH", category="cors", asset=host,
-                description="The OPTIONS response advertises wildcard origin and credential support.",
-                recommendation="Use an explicit trusted-origin allowlist and do not combine wildcard origins with credentials.",
+                title="CORS wildcard origin and credentials policy needs review",
+                severity="LOW", category="cors", asset=host,
+                description="The OPTIONS response advertises wildcard origin together with credential support. Browsers reject credentialed CORS responses using a wildcard origin, so this combination is not proof of credentialed cross-origin data access.",
+                recommendation="Use an explicit trusted-origin allowlist when cross-origin credentials are required, and verify the actual browser response on protected routes.",
                 evidence={"allow_origin": allow_origin, "allow_credentials": True},
                 status="needs_review", confidence="high"))
         elif 200 <= status < 300 and allow_origin == probe_origin and allow_credentials == "true":
