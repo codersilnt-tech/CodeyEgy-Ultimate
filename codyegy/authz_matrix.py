@@ -53,10 +53,13 @@ def run_authorization_matrix(config_path: str | Path, *, authorized: bool = Fals
         raise ValueError("Account roles must be named objects; anonymous is reserved.")
     sessions: dict[str, tuple[str, str]] = {}
     for role, item in accounts.items():
+        if not isinstance(role, str) or not role or len(role) > 32 or not role.replace("_", "").replace("-", "").isalnum():
+            raise ValueError("Role names must be 1-32 letters, digits, underscores, or hyphens.")
         env_name = item.get("env")
         header = item.get("header", "Authorization")
         prefix = item.get("prefix", "Bearer ")
-        if not isinstance(env_name, str) or not env_name.isidentifier() or header not in {"Authorization", "Cookie"}:
+        if (not isinstance(env_name, str) or not env_name.isidentifier() or
+                header not in {"Authorization", "Cookie"} or not isinstance(prefix, str)):
             raise ValueError(f"Invalid environment/header configuration for role {role}.")
         secret = os.environ.get(env_name, "")
         if not secret:
@@ -74,16 +77,17 @@ def run_authorization_matrix(config_path: str | Path, *, authorized: bool = Fals
         if not isinstance(route, dict):
             raise ValueError("Each route must be an object.")
         route_path = route.get("path")
-        if not isinstance(route_path, str) or not route_path.startswith("/") or route_path.startswith("//"):
-            raise ValueError("Each route path must be an absolute same-origin path beginning with one slash.")
+        if (not isinstance(route_path, str) or len(route_path) > 2048 or
+                not route_path.startswith("/") or route_path.startswith("//")):
+            raise ValueError("Each route path must be a bounded same-origin path beginning with one slash.")
         base_parts = urlsplit(validated_base)
         origin = f"{base_parts.scheme}://{base_parts.netloc}"
         target = urljoin(origin + "/", route_path.lstrip("/"))
         parsed = urlsplit(target)
         if (parsed.hostname or "").lower().rstrip(".") != host or parsed.scheme not in {"http", "https"}:
             raise PermissionError("Authorization matrix route escaped the exact authorized host.")
-        if parsed.username or parsed.password or parsed.fragment:
-            raise ValueError("Route URLs may not contain credentials or fragments.")
+        if parsed.username or parsed.password or parsed.fragment or parsed.query:
+            raise ValueError("Route paths may not contain credentials, query strings, or fragments.")
         expected = route.get("expected_status_by_role", {})
         if not isinstance(expected, dict):
             raise ValueError("expected_status_by_role must be an object.")
