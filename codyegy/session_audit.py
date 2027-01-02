@@ -49,7 +49,9 @@ def _status_and_headers(opener: Any, request: urllib.request.Request,
 
 
 def _same_origin_url(origin: str, path: str, host: str) -> str:
-    if not isinstance(path, str) or not path.startswith("/") or path.startswith("//") or len(path) > 2048:
+    if isinstance(path, str) and path.startswith("//"):
+        raise PermissionError("Configured endpoint attempted to escape the exact authorized host.")
+    if not isinstance(path, str) or not path.startswith("/") or len(path) > 2048:
         raise ValueError("Configured endpoints must be bounded same-origin paths beginning with one slash.")
     target = urljoin(origin + "/", path.lstrip("/"))
     parsed = urlsplit(target)
@@ -195,7 +197,9 @@ def run_session_audit(config_path: str | Path, *, authorized: bool = False,
     changed = any(before[name] != after[name] for name in common)
     added = bool(set(after) - set(before))
     rotation_testable = bool(before and after)
+    rotation_status = "not_testable"
     if rotation_testable and not (changed or added):
+        rotation_status = "unchanged"
         findings.append(make_finding(
             title="Session cookie did not visibly rotate after login", severity="MEDIUM",
             category="session_management", asset=urls["login"],
@@ -204,12 +208,9 @@ def run_session_audit(config_path: str | Path, *, authorized: bool = False,
             evidence={"prelogin_cookie_names": sorted(before), "postlogin_cookie_names": sorted(after)},
             status="needs_review", confidence="medium"))
     elif not rotation_testable:
-        results.append({"step": "session_rotation", "status": "not_testable",
-                        "reason": "No cookie-based session was observed; JSON/header token extraction is not configured."})
+        rotation_status = "not_testable"
     else:
-        results.append({"step": "session_rotation", "status": "changed",
-                        "prelogin_cookie_names": sorted(before),
-                        "postlogin_cookie_names": sorted(after)})
+        rotation_status = "changed"
 
     time.sleep(delay)
     protected_status, _, protected_bytes = request(urls["protected"])
@@ -251,7 +252,10 @@ def run_session_audit(config_path: str | Path, *, authorized: bool = False,
         "project": "CodyEgy", "assessment_type": "authorized_session_lifecycle",
         "target": host, "resolved_addresses": addresses, "results": results,
         "coverage": {"steps_completed": len(results),
-                     "session_rotation": "reviewed" if rotation_testable else "not_testable",
+                     "session_rotation": rotation_status,
+                     "session_rotation_cookie_names": {
+                         "prelogin": sorted(before), "postlogin": sorted(after)
+                     } if rotation_testable else {},
                      "logout_invalidation": "passed_expected_response" if replay_status in invalidated_ok else "unexpected_response"},
         "findings": findings, "summary": summarize(findings),
         "limitations": [
