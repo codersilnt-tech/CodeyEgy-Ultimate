@@ -103,6 +103,8 @@ def main():
     input_probe.add_argument("--scope-file", required=True)
     input_probe.add_argument("--param", action="append", required=True, help="Explicit query parameter name; repeat up to 10 times")
     input_probe.add_argument("--authorized", action="store_true")
+    plate = sub.add_parser("plate-egypt", help="Validate the format of an Egyptian vehicle plate (no registry lookup)")
+    plate.add_argument("value", help="Plate characters as printed on the plate")
     session = sub.add_parser("session-audit", help="Test login, session cookie rotation, protected access and logout invalidation")
     session.add_argument("config_json", help="Local JSON config; credentials are read only from environment variables")
     session.add_argument("--authorized", action="store_true")
@@ -173,6 +175,11 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = probe_get_parameters(args.url, args.scope_file, args.param, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("[+] Report:", save_report(data))
+        return
+    if args.command == "plate-egypt":
+        from .egyptian_plate import validate_egyptian_plate
+        data = validate_egyptian_plate(args.value)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
         return
     if args.command == "session-audit":
         from .session_audit import run_session_audit
