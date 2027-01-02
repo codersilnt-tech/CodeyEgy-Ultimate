@@ -51,9 +51,9 @@ def _render_result(data: dict, report_path: str):
     evidence = data.get("evidence") or network.get("evidence", {})
     summary = data.get("summary", {})
     network_summary = network.get("summary", {})
-    resolved_ips = summary.get("resolved_ips", network_resolved_ips)
+    resolved_ips = summary.get("resolved_ips") or network_resolved_ips
     subdomain_count = summary.get("subdomain_candidates", network_subdomain_count)
-    open_ports = summary.get("open_tcp_ports", network_open_ports)
+    open_ports = summary.get("open_tcp_ports") or network_open_ports
     if not RICH:
         if "findings" in data:
             print("\n=== AUTHORIZED SURFACE ASSESSMENT ===")
