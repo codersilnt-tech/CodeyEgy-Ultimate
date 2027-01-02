@@ -372,3 +372,15 @@ codyegy session-audit session-test.json --authorized
 ```
 
 Uses client test-account credentials from environment variables and checks login, protected access, logout, and replay of the same session after logout.
+
+
+### Expanded domain OSINT
+
+The existing `domain` command now also reports public DNS records (A/AAAA, MX, NS, TXT, CAA and DMARC TXT) and summarizes whether SPF/DMARC records were observed. Install the optional DNS dependency with:
+
+```bash
+pip install -e '.[osint]'
+codyegy domain example.com
+```
+
+This is passive DNS metadata only: it does not enumerate guessed DKIM selectors, send mail, or identify domain users. If dnspython is not installed, the command reports that the optional enrichment is unavailable while retaining the existing DNS/RDAP result.
