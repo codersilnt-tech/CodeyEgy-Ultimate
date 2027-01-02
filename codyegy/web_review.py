@@ -16,6 +16,8 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
     host = str(crawl["scope"].get("active_host") or "").lower().rstrip(".")
     if not host:
         raise ValueError("Crawl report has no active scoped hostname.")
+    if isinstance(api_inventory, dict) and isinstance(api_inventory.get("api_inventory"), dict):
+        api_inventory = api_inventory["api_inventory"]
     if api_inventory is not None:
         origin_host = str(api_inventory.get("origin", "")).split("://")[-1].split("/")[0].split(":")[0].lower().rstrip(".")
         if origin_host and origin_host != host:
