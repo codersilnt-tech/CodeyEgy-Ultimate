@@ -11,6 +11,7 @@ from .web_crawler import crawl_web_target
 from .api_spec import inventory_openapi
 from .web_surface_audit import audit_web_surface
 from .web_findings import summarize
+from .web_review import review_web_inventory
 from .core import assess_website
 from .web_scope import load_scope, validate_target, resolve_public_addresses
 
@@ -110,6 +111,10 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
             max_depth=max_depth, delay=delay)),
         ("api_spec_inventory", lambda: inventory_openapi(
             url, str(scope), authorized=True, delay=delay)),
+        ("security_review", lambda: review_web_inventory(
+            modules["site_inventory"], modules.get("api_spec_inventory"))
+            if modules.get("site_inventory", {}).get("status") != "failed"
+            else (_ for _ in ()).throw(RuntimeError("Site inventory unavailable; metadata review skipped."))),
         ("surface_checks", lambda: audit_web_surface(
             url, str(scope), authorized=True, delay=delay)),
     )
@@ -154,7 +159,8 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
         },
         "limitations": [
             "This orchestrates DNS/CT and bounded common TCP-port inventory, HTTP/TLS configuration, same-host GET crawling, OpenAPI discovery, CORS preflight, discovery-file status checks, and sensitive-path HEAD checks.",
-            "Forms are inventoried but not submitted; discovered API operations are inventoried but not invoked.",
+            "Forms are inventoried and reviewed for authentication, CSRF indicators, uploads, hidden business-rule fields, personal-data fields, and duplicate parameter names; forms are never submitted.",
+            "Discovered API operations are inventoried but not invoked; authenticated authorization and business-logic checks remain separate test-account stages.",
             "This does not prove absence of vulnerabilities and does not replace authenticated role, IDOR, upload, business-logic, or manual testing.",
             "The exact hostname is validated against the scope before the legacy network inventory runs; CT names are passive candidates and are not automatically scanned.",
             "Findings from multiple modules are conservatively deduplicated; distinct assets remain separate and evidence variants are retained.",
