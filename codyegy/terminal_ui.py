@@ -218,9 +218,10 @@ def interactive_menu():
             menu.add_row("7", "Domain intelligence")
             menu.add_row("8", "IP intelligence")
             menu.add_row("9", "Saved reports")
+            menu.add_row("10", "Offline Android APK analysis")
             menu.add_row("0", "Exit")
             console.print(menu)
-            choice = Prompt.ask("\n[bold cyan]Select an operation[/bold cyan]", choices=["1","2","3","4","5","6","7","8","9","0"], default="1")
+            choice = Prompt.ask("\n[bold cyan]Select an operation[/bold cyan]", choices=["1","2","3","4","5","6","7","8","9","10","0"], default="1")
         else:
             print("  1  Authorized network surface assessment\n  2  Username OSINT\n  3  Email OSINT\n  4  Phone OSINT\n  5  Reverse image search\n  6  Image metadata / OCR\n  7  Domain intelligence\n  8  IP intelligence\n  9  Saved reports\n  0  Exit")
             choice = input("\nSelect an operation [1]: ").strip() or "1"
@@ -248,6 +249,10 @@ def interactive_menu():
                 if kind in ('email', 'phone'):
                     allow_search = Confirm.ask('Send this value to a public search provider?', default=False) if RICH else input('Send this value to a public search provider? Type YES: ').strip() == 'YES'
                 data = osint_lookup(kind, value, allow_external_search=allow_search)
+            elif choice == "10":
+                value = Prompt.ask("Local APK file path") if RICH else input("Local APK file path: ").strip()
+                from .apk_analyzer import analyze_apk
+                data = analyze_apk(value)
             elif choice in ("5", "6", "7", "8"):
                 from .intelligence import image_search_sources, image_intelligence, domain_intelligence, ip_intelligence
                 prompts = {"5": "Local image path", "6": "Local image path", "7": "Domain name", "8": "IP address"}

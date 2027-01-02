@@ -203,3 +203,14 @@ Additional public context:
 - `codyegy exposure you@example.org --allow-external` — optional HIBP breach lookup. Configure `HIBP_API_KEY` first. The flag is explicit consent to send the email address to HIBP.
 
 These features provide public-source leads and metadata, not identity proof, geolocation certainty, account ownership or evidence of current compromise. No face recognition, password testing, credential attacks or automatic image uploads are performed.
+
+## Offline Android APK analysis
+
+Install the optional parser on the computer that will inspect APKs:
+
+~~~bash
+python -m pip install -e ".[android]"
+codyegy apk ./application.apk
+~~~
+
+The analyzer reads APKs locally and never uploads or executes them. It reports manifest permissions, exported activities/services/receivers/providers, debuggable/backup/cleartext settings, package/version metadata, APK SHA-256, and signing certificate fingerprints when exposed by the parser. This is static triage, not a full dynamic assessment; compiled resources, DEX behavior, native code, and runtime traffic are not fully analyzed. An exported component is not automatically a vulnerability. Androguard is not included in the default Termux, Linux GUI, or Buildozer Android dependencies.

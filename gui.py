@@ -94,7 +94,7 @@ class CodyEgyWindow(QMainWindow):
         main.addLayout(top)
 
         self.tabs = QTabWidget(); main.addWidget(self.tabs, 1)
-        self.build_scan_tab(); self.build_osint_tab(); self.build_reports_tab()
+        self.build_scan_tab(); self.build_osint_tab(); self.build_apk_tab(); self.build_reports_tab()
         foot = QLabel("CodyEgy Ultimate 5.0 • coder4silnt • Local reports • Use only systems and data you are authorized to assess")
         foot.setObjectName("Subtle"); foot.setAlignment(Qt.AlignCenter); main.addWidget(foot)
 
@@ -117,6 +117,39 @@ class CodyEgyWindow(QMainWindow):
         self.osint_btn = QPushButton("Generate search sources"); self.osint_btn.clicked.connect(self.run_osint); lay.addWidget(self.osint_btn)
         self.osint_output = QTextEdit(); self.osint_output.setReadOnly(True); self.osint_output.setPlaceholderText("Search sources will appear here..."); lay.addWidget(self.osint_output, 1)
         self.tabs.addTab(tab, "Public OSINT")
+
+    def build_apk_tab(self):
+        tab = QWidget(); lay = QVBoxLayout(tab); lay.setContentsMargins(16,16,16,16); lay.setSpacing(12)
+        lay.addWidget(QLabel("Offline Android APK static analysis", objectName="Section"))
+        lay.addWidget(QLabel("Analyze a local APK manifest and signing metadata. The file is not uploaded or executed. Install the optional android extra to enable parsing."))
+        row = QHBoxLayout()
+        self.apk_path = QLineEdit(); self.apk_path.setPlaceholderText("/path/to/application.apk"); row.addWidget(self.apk_path, 1)
+        browse = QPushButton("Browse"); browse.setObjectName("Secondary"); browse.clicked.connect(self.choose_apk); row.addWidget(browse)
+        lay.addLayout(row)
+        self.apk_btn = QPushButton("Analyze APK"); self.apk_btn.clicked.connect(self.run_apk); lay.addWidget(self.apk_btn)
+        self.apk_output = QTextEdit(); self.apk_output.setReadOnly(True); self.apk_output.setPlaceholderText("APK analysis results will appear here..."); lay.addWidget(self.apk_output, 1)
+        self.tabs.addTab(tab, "Android APK")
+
+    def choose_apk(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Select Android APK", "", "Android packages (*.apk);;All files (*)")
+        if path: self.apk_path.setText(path)
+
+    def run_apk(self):
+        path = self.apk_path.text().strip()
+        if not path:
+            QMessageBox.warning(self, "Missing APK", "Select a local APK file first."); return
+        self.run_task(lambda: self._apk_job(path), self.show_apk)
+
+    def _apk_job(self, path):
+        from codyegy.apk_analyzer import analyze_apk
+        data = analyze_apk(path)
+        report = save_report(data, str(REPORT_DIR))
+        return data, report
+
+    def show_apk(self, result):
+        data, report = result
+        self.apk_output.setPlainText(json.dumps({"report": report, **data}, indent=2, ensure_ascii=False))
+        self.refresh_reports()
 
     def build_reports_tab(self):
         tab = QWidget(); lay = QVBoxLayout(tab); lay.setContentsMargins(16,16,16,16); lay.setSpacing(10)
