@@ -87,6 +87,8 @@ def main():
     compare.add_argument("--output", default="comparison.json")
     apk = sub.add_parser("apk", help="Analyze an Android APK locally (optional android extra)")
     apk.add_argument("path", help="Path to a local APK file")
+    ios = sub.add_parser("ipa", help="Analyze an iOS IPA archive locally (static only)")
+    ios.add_argument("path", help="Path to a local IPA file")
     web_crawl = sub.add_parser("web-crawl", help="Crawl an exact authorized hostname and inventory pages/forms")
     web_crawl.add_argument("url")
     web_crawl.add_argument("--scope-file", required=True)
@@ -112,6 +114,7 @@ def main():
         print("""CodyEgy 5.0 — defensive assessment and public-source OSINT
 Website: codyegy scan https://your-domain.example --authorized
 APK: codyegy apk ./application.apk (install the optional android extra)
+IPA: codyegy ipa ./application.ipa (local static analysis)
 Image: codyegy image ./photo.jpg [--ocr]
 Reverse image: codyegy image-search ./photo.jpg (manual upload at official providers)
 Domain/IP: codyegy domain example.org | codyegy ip 8.8.8.8
@@ -137,7 +140,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
             parser.error("Web audit requires --authorized confirmation.")
         data = audit_web_target(args.url, args.scope_file, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\n[+] Report:", save_report(data))
+        print("\\n[+] Report:", save_report(data))
         return
     if args.command == "compare":
         print("[+] Comparison report:", compare_report_files(
@@ -147,7 +150,13 @@ No face recognition, password testing, credential attacks, exploitation or data 
         from .apk_analyzer import analyze_apk
         data = analyze_apk(args.path)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\n[+] Report:", save_report(data))
+        print("\\n[+] Report:", save_report(data))
+        return
+    if args.command == "ipa":
+        from .ios_analyzer import analyze_ipa
+        data = analyze_ipa(args.path)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
         return
     if args.command == "report-pdf":
         from .report_pdf import export_pdf_report
@@ -184,7 +193,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
             allow_search = answer == "YES"
         data = osint_lookup(args.command, args.value, allow_external_search=allow_search)
     show(data)
-    print("\n[+] Report:", save_report(data))
+    print("\\n[+] Report:", save_report(data))
 
 if __name__ == "__main__":
     main()
