@@ -234,6 +234,16 @@ codyegy authz-matrix matrix.json --authorized
 
 The matrix performs bounded GET requests only, checks the exact allowlisted hostname, does not retain response bodies, and never writes session values to reports. Use client-owned test accounts and synthetic data. A status mismatch is a review lead, not proof of an authorization flaw. It does not test POST/PUT/DELETE, login, logout, session rotation, or CSRF.
 
+Combine outputs from the same target into one client report, then export that combined JSON to HTML or PDF:
+
+```bash
+codyegy report-combine reports/web_audit.json reports/web_crawl.json reports/web_review.json reports/authz_matrix.json --output reports/client_assessment.json
+codyegy report-html reports/client_assessment.json
+codyegy report-pdf reports/client_assessment.json --output reports/client_assessment.pdf --client "Client Name"
+```
+
+The combiner rejects mixed targets, deduplicates findings by stable finding ID, preserves source coverage and limitations, and retains each finding's original confidence/status.
+
 ## Scope and limitations
 
 - No brute force, credential stuffing, exploit payloads, destructive tests, or data extraction.
