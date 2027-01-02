@@ -66,17 +66,31 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
                     evidence={"page": page, "action": form.get("action")},
                     status="needs_review", confidence="low"))
         input_types = form.get("inputs", [])
-        if isinstance(input_types, list) and any(
-            isinstance(item, dict) and item.get("type") == "file" for item in input_types
-        ):
+        file_inputs = [item for item in input_types if isinstance(item, dict) and item.get("type") == "file"] if isinstance(input_types, list) else []
+        if file_inputs:
             upload_forms.append(page)
+            upload_evidence = {"page": page, "action": form.get("action"),
+                               "enctype": form.get("enctype", "not recorded"),
+                               "file_fields": [{"name": item.get("name", ""),
+                                                "accept": item.get("accept", ""),
+                                                "required": bool(item.get("required")),
+                                                "multiple": bool(item.get("multiple"))}
+                                               for item in file_inputs[:20]]}
             findings.append(make_finding(
                 title="File upload surface discovered", severity="INFO",
                 category="file_upload_review", asset=page,
                 description="A file input was found; the upload handler and stored-file access controls were not exercised.",
-                recommendation="In a dedicated staging environment, validate extension and MIME allowlists, content inspection, size limits, randomized storage names, malware handling, and non-executable storage. Use a harmless test file only with explicit approval.",
-                evidence={"page": page, "action": form.get("action")},
+                recommendation="In a dedicated staging environment, validate extension and MIME allowlists, content inspection, size limits, randomized storage names, malware handling, and non-executable storage. The HTML accept attribute is not server-side validation. Use a harmless test file only with explicit approval.",
+                evidence=upload_evidence,
                 status="needs_review", confidence="low"))
+            if str(form.get("enctype", "")).lower() != "multipart/form-data":
+                findings.append(make_finding(
+                    title="File form does not declare multipart encoding", severity="INFO",
+                    category="file_upload_review", asset=page,
+                    description="The form containing a file input does not declare multipart/form-data; a JavaScript upload flow may still be used.",
+                    recommendation="Verify the actual upload request and enforce server-side content and size validation independently of HTML form attributes.",
+                    evidence={"page": page, "enctype": form.get("enctype", "not recorded")},
+                    status="needs_review", confidence="low"))
 
     api_summary = {"descriptions_found": 0, "documented_paths": 0, "operations": 0, "operations_without_declared_security": 0, "security_schemes": []}
     if isinstance(api_inventory, dict):
