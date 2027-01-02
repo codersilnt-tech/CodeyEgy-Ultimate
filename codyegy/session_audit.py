@@ -196,7 +196,7 @@ def run_session_audit(config_path: str | Path, *, authorized: bool = False,
     common = set(before).intersection(after)
     changed = any(before[name] != after[name] for name in common)
     added = bool(set(after) - set(before))
-    rotation_testable = bool(before and after)
+    rotation_testable = bool(after)
     rotation_status = "not_testable"
     if rotation_testable and not (changed or added):
         rotation_status = "unchanged"
