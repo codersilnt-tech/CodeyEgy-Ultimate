@@ -98,6 +98,11 @@ def main():
     web_audit.add_argument("url")
     web_audit.add_argument("--scope-file", required=True)
     web_audit.add_argument("--authorized", action="store_true")
+    input_probe = sub.add_parser("input-canary", help="Run inert GET-only reflection and database-error canaries")
+    input_probe.add_argument("url")
+    input_probe.add_argument("--scope-file", required=True)
+    input_probe.add_argument("--param", action="append", required=True, help="Explicit query parameter name; repeat up to 10 times")
+    input_probe.add_argument("--authorized", action="store_true")
     authz = sub.add_parser("authz-matrix", help="Run GET-only access-control checks with client test sessions")
     authz.add_argument("config_json", help="Local JSON config; session values must be environment variables")
     authz.add_argument("--authorized", action="store_true")
@@ -157,6 +162,14 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = analyze_apk(args.path)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "input-canary":
+        from .input_canary import probe_get_parameters
+        if not args.authorized:
+            parser.error("Input canary checks require --authorized confirmation.")
+        data = probe_get_parameters(args.url, args.scope_file, args.param, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("[+] Report:", save_report(data))
         return
     if args.command == "authz-matrix":
         from .authz_matrix import run_authorization_matrix
