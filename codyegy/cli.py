@@ -85,6 +85,8 @@ def main():
     compare.add_argument("baseline_json")
     compare.add_argument("current_json")
     compare.add_argument("--output", default="comparison.json")
+    apk = sub.add_parser("apk", help="Analyze an Android APK locally (optional android extra)")
+    apk.add_argument("path", help="Path to a local APK file")
     web_audit = sub.add_parser("web-audit", help="Run an exact-scope low-impact web configuration assessment")
     web_audit.add_argument("url")
     web_audit.add_argument("--scope-file", required=True)
@@ -102,6 +104,7 @@ def main():
     if args.command == "methodology":
         print("""CodyEgy 5.0 — defensive assessment and public-source OSINT
 Website: codyegy scan https://your-domain.example --authorized
+APK: codyegy apk ./application.apk (install the optional android extra)
 Image: codyegy image ./photo.jpg [--ocr]
 Reverse image: codyegy image-search ./photo.jpg (manual upload at official providers)
 Domain/IP: codyegy domain example.org | codyegy ip 8.8.8.8
@@ -122,6 +125,12 @@ No face recognition, password testing, credential attacks, exploitation or data 
     if args.command == "compare":
         print("[+] Comparison report:", compare_report_files(
               args.baseline_json, args.current_json, args.output))
+        return
+    if args.command == "apk":
+        from .apk_analyzer import analyze_apk
+        data = analyze_apk(args.path)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
         return
     if args.command == "report-pdf":
         from .report_pdf import export_pdf_report
@@ -158,7 +167,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
             allow_search = answer == "YES"
         data = osint_lookup(args.command, args.value, allow_external_search=allow_search)
     show(data)
-    print("\n[+] Report:", save_report(data))
+    print("\\n[+] Report:", save_report(data))
 
 if __name__ == "__main__":
     main()
