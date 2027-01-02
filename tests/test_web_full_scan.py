@@ -40,6 +40,40 @@ class WebFullScanTests(unittest.TestCase):
         finally:
             folder.cleanup()
 
+    def test_deduplicates_same_header_finding_across_modules(self):
+        from codyegy.web_full_scan import _deduplicate_findings
+
+        modules = {
+            "network_surface": {
+                "target": "https://example.test/",
+                "findings": [{
+                    "title": "Missing Content-Security-Policy",
+                    "type": "http_security_header",
+                    "severity": "MEDIUM",
+                    "description": "Header absent",
+                    "evidence": {"response_status": 200},
+                }],
+            },
+            "web_configuration": {
+                "target": "https://example.test/",
+                "findings": [{
+                    "title": "Missing content-security-policy",
+                    "category": "http_security_header",
+                    "asset": "example.test",
+                    "severity": "MEDIUM",
+                    "description": "Header absent",
+                    "evidence": {"header": "content-security-policy"},
+                }],
+            },
+        }
+        findings, raw_count = _deduplicate_findings(modules)
+        self.assertEqual(raw_count, 2)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["duplicate_count"], 2)
+        self.assertEqual(set(findings[0]["source_modules"]),
+                         {"network_surface", "web_configuration"})
+        self.assertEqual(len(findings[0]["evidence_variants"]), 2)
+
     def test_keeps_partial_results_when_one_module_fails(self):
         folder, path = self._scope()
         try:
