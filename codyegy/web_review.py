@@ -72,7 +72,7 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
                 evidence={"page": page, "action": form.get("action")},
                 status="needs_review", confidence="low"))
 
-    api_summary = {"descriptions_found": 0, "documented_paths": 0, "security_schemes": []}
+    api_summary = {"descriptions_found": 0, "documented_paths": 0, "operations": 0, "operations_without_declared_security": 0, "security_schemes": []}
     if isinstance(api_inventory, dict):
         descriptions = api_inventory.get("descriptions", [])
         if isinstance(descriptions, list):
@@ -81,16 +81,20 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
                 if not isinstance(item, dict):
                     continue
                 api_summary["documented_paths"] += int(item.get("api_path_count", 0) or 0)
+                api_summary["operations"] += int(item.get("operation_count", 0) or 0)
+                api_summary["operations_without_declared_security"] += int(
+                    item.get("operations_without_declared_security", 0) or 0)
                 api_summary["security_schemes"].extend(
                     value for value in item.get("security_scheme_names", []) if isinstance(value, str))
         api_summary["security_schemes"] = sorted(set(api_summary["security_schemes"]))
-        if api_summary["documented_paths"] and not api_summary["security_schemes"]:
+        if api_summary["operations_without_declared_security"]:
             findings.append(make_finding(
-                title="API description has no declared security schemes", severity="MEDIUM",
+                title="API operations lack declared security requirements", severity="MEDIUM",
                 category="api_authentication_review", asset=host,
-                description="The discovered API description did not declare named security schemes. Authentication may be implemented outside the document, so this is not proof of an exposed API.",
-                recommendation="Document the intended authentication scheme and verify every operation server-side; test anonymous access and role boundaries using approved test accounts.",
-                evidence={"documented_paths": api_summary["documented_paths"]},
+                description="The API description contains operations without an operation-level or global security declaration. Authentication may be enforced outside the document, so this is a review indicator rather than proof of public access.",
+                recommendation="Confirm intended public operations and document security requirements. Verify every protected operation server-side using anonymous and role-specific client test sessions.",
+                evidence={"operations": api_summary["operations"],
+                          "operations_without_declared_security": api_summary["operations_without_declared_security"]},
                 status="needs_review", confidence="low"))
 
     plan = [
