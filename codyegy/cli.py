@@ -254,7 +254,11 @@ No face recognition, password testing, credential attacks, exploitation or data 
     if args.command == "scan":
         if not args.authorized:
             parser.error("Website assessment requires --authorized confirmation.")
-        data = assess_website(args.url, authorized=True)
+        from .gui_engine import run_authorized_web_assessment
+        data = run_authorized_web_assessment(args.url, "reports", authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
+        return
     elif args.command == "image":
         data = image_intelligence(args.path, run_ocr=args.ocr)
     elif args.command == "image-search":
