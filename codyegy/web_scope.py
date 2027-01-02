@@ -33,6 +33,12 @@ def validate_target(url: str, scope: dict) -> tuple[str, str]:
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("Target must be a valid HTTP(S) URL without embedded credentials.")
     host = normalize_host(parsed.hostname)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Invalid target port.") from exc
+    if port not in (None, 80, 443):
+        raise PermissionError("Only standard HTTP/HTTPS ports 80 and 443 are allowed in this milestone.")
     if host not in scope.get("allowed_hosts", []):
         raise PermissionError(f"Target {host} is not explicitly listed in the assessment scope.")
     return host, urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", parsed.query, ""))
