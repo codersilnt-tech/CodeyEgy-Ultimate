@@ -2,6 +2,7 @@
 """CodyEgy Kivy GUI for Termux:X11 and Debian; uses the shared assessment core."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import threading
 from pathlib import Path
@@ -40,7 +41,10 @@ class CodyEgyApp(App):
         )
         brand.bind(size=lambda widget, value: setattr(widget, "text_size", value))
         self.root_box.add_widget(brand)
-        self.mode = Spinner(text="Website assessment", values=("Website assessment", "Public OSINT", "Android APK analysis"),
+        modes = ("Website assessment", "Public OSINT")
+        if importlib.util.find_spec("androguard") is not None:
+            modes += ("Android APK analysis",)
+        self.mode = Spinner(text="Website assessment", values=modes,
                             size_hint_y=None, height=dp(48), background_normal="",
                             background_color=(0.07, 0.16, 0.25, 1), color=(0.9, 0.96, 1, 1))
         self.mode.bind(text=self._mode_changed)
