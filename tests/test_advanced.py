@@ -32,9 +32,10 @@ class AdvancedAuditTests(unittest.TestCase):
                 run_advanced_audit("https://example.org", scope,
                                    ["whatweb"], authorized=False)
 
+    @patch("codyegy.advanced.resolve_public_addresses", return_value=["93.184.216.34"])
     @patch("codyegy.advanced._tool_path", return_value="/usr/bin/whatweb")
     @patch("codyegy.advanced.subprocess.run")
-    def test_tool_runs_without_shell_and_writes_report(self, run, _path):
+    def test_tool_runs_without_shell_and_writes_report(self, run, _path, _dns):
         run.return_value = MagicMock(returncode=0, stdout="ok", stderr="")
         with tempfile.TemporaryDirectory() as folder:
             scope = Path(folder) / "scope.txt"
@@ -48,6 +49,25 @@ class AdvancedAuditTests(unittest.TestCase):
             self.assertIs(run.call_args.kwargs.get("shell", False), False)
             command = run.call_args.args[0]
             self.assertIn("https://example.org", command)
+
+
+    @patch("codyegy.advanced.subprocess.run")
+    @patch("codyegy.advanced.resolve_public_addresses", side_effect=PermissionError("non-public address"))
+    def test_non_public_destination_is_blocked_before_tool_execution(self, _dns, run):
+        with tempfile.TemporaryDirectory() as folder:
+            scope = Path(folder) / "scope.txt"
+            scope.write_text("example.org\n", encoding="utf-8")
+            with self.assertRaises(PermissionError):
+                run_advanced_audit("https://example.org", scope, ["whatweb"],
+                                   authorized=True, output_dir=Path(folder) / "reports")
+        run.assert_not_called()
+
+    @patch("codyegy.advanced.urllib.request.build_opener")
+    @patch("codyegy.advanced.resolve_public_addresses", side_effect=PermissionError("non-public address"))
+    def test_api_discovery_blocks_non_public_destination_before_request(self, _dns, opener):
+        with self.assertRaises(PermissionError):
+            discover_api_descriptions("https://example.org")
+        opener.assert_not_called()
 
 
 if __name__ == "__main__":
