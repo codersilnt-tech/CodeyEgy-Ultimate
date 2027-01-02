@@ -13,6 +13,8 @@ import time
 import urllib.parse
 from pathlib import Path
 
+from .web_scope import resolve_public_addresses
+
 TOOL_NAMES = ("nmap", "testssl", "whatweb", "nuclei", "zap-baseline")
 
 
@@ -80,6 +82,11 @@ def discover_api_descriptions(raw_url: str, timeout: int = 8, max_bytes: int = 1
     import urllib.request
 
     parsed = urllib.parse.urlsplit(raw_url if "://" in raw_url else "https://" + raw_url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("Provide a valid HTTP(S) URL without embedded credentials.")
+    # Apply the same public-destination preflight used by the scoped HTTP auditor.
+    # This is a preflight guard, not IP pinning; DNS can still change before connect.
+    resolve_public_addresses(parsed.hostname.lower().rstrip("."))
     origin = f"{parsed.scheme}://{parsed.netloc}"
     candidates = ("/openapi.json", "/swagger.json", "/api-docs", "/v3/api-docs",
                   "/v2/api-docs", "/swagger/v1/swagger.json")
@@ -139,6 +146,10 @@ def run_advanced_audit(raw_url: str, scope_file: str | Path, tools: list[str],
     allowed = _load_scope(scope_file)
     if host not in allowed:
         raise PermissionError(f"Target {host} is not an exact hostname in the supplied scope file.")
+    # Refuse loopback/private/link-local/reserved destinations before invoking
+    # any external scanner. This is deliberately a preflight check, not a claim
+    # of complete DNS-rebinding protection (the subprocess resolves again).
+    resolved_addresses = resolve_public_addresses(host)
     selected = list(dict.fromkeys(tools))
     if not selected or any(name not in TOOL_NAMES for name in selected):
         raise ValueError(f"Select one or more supported tools: {', '.join(TOOL_NAMES)}")
@@ -180,11 +191,13 @@ def run_advanced_audit(raw_url: str, scope_file: str | Path, tools: list[str],
 
     report = {
         "project": "CodyEgy", "assessment_type": "authorized_opt_in_toolchain",
-        "target": host, "profile": profile, "scope_file": str(scope_file),
+        "target": host, "resolved_addresses": resolved_addresses,
+        "profile": profile, "scope_file": str(scope_file),
         "selected_tools": selected, "results": results,
         "api_inventory": api_inventory,
         "limitations": [
             "Only the exact hostname listed in the supplied scope file is targeted.",
+            "Non-public IP addresses returned by the preflight DNS lookup are blocked; external tools may resolve DNS again, so this is not complete DNS-rebinding protection.",
             "Discovered subdomains are never added to scope automatically.",
             "Nmap performs TCP checks only; UDP and all-protocol coverage are not included.",
             "Nuclei is restricted to selected HTTP tags and excludes DoS, fuzzing, headless, code, network and workflow templates.",
