@@ -36,6 +36,18 @@ class ReportBundleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "same exact"):
                 combine_assessment_files([first, second], Path(folder) / "out.json")
 
+    def test_accepts_advanced_report_with_nested_api_origin(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Path(folder) / "advanced.json"
+            second = Path(folder) / "crawl.json"
+            first.write_text(json.dumps({"api_inventory": {"origin": "https://example.test",
+                                                             "descriptions": []}}), encoding="utf-8")
+            second.write_text(json.dumps({"target": "https://example.test/",
+                                          "findings": []}), encoding="utf-8")
+            result = combine_assessment_files([first, second], Path(folder) / "out.json")
+            self.assertEqual(result["target"], "example.test")
+            self.assertEqual(len(result["components"]), 2)
+
     def test_requires_two_reports(self):
         with self.assertRaisesRegex(ValueError, "between 2 and 10"):
             combine_assessment_files(["one.json"], "out.json")
