@@ -58,11 +58,11 @@ def _render_result(data: dict, report_path: str):
         if "findings" in data:
             print("\n=== AUTHORIZED SURFACE ASSESSMENT ===")
             print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
-            print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
-            print("Subdomain candidates:", summary.get("subdomain_candidates", 0))
+            print("Resolved IPs:", ", ".join(resolved_ips) or "None")
+            print("Subdomain candidates:", subdomain_count)
             print("Candidate names:", ", ".join(evidence.get("subdomains", [])[:30]) or "None")
-            print("HTTP status:", data.get("evidence", {}).get("http", {}).get("status", "Not available"))
-            print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
+            print("HTTP status:", evidence.get("http", {}).get("status", "Not available"))
+            print("Open TCP ports:", ", ".join(map(str, open_ports)) or "None in checked list")
             recon = evidence.get("web_recon", {})
             print("Technology hints:", json.dumps(recon.get("technology_hints", {}), ensure_ascii=False))
             print("JavaScript references:", len(recon.get("javascript_references", [])))
@@ -96,7 +96,7 @@ def _render_result(data: dict, report_path: str):
             f"Findings: {summary.get('findings_total', len(data.get('findings', [])))}",
             title="Target overview", border_style="bright_cyan"
         ))
-        recon = data.get("evidence", {}).get("web_recon", {})
+        recon = evidence.get("web_recon", {})
         recon_table = Table(title="HTTP reconnaissance", box=box.SIMPLE)
         recon_table.add_column("Check", style="cyan")
         recon_table.add_column("Observation", overflow="fold")
@@ -110,7 +110,7 @@ def _render_result(data: dict, report_path: str):
         ports_table.add_column("Service")
         ports_table.add_column("State", style="green")
         ports_table.add_column("SSH banner / Evidence", overflow="fold")
-        for item in data.get("evidence", {}).get("port_scan", []):
+        for item in evidence.get("port_scan", []):
             if item.get("state") == "open":
                 ports_table.add_row(str(item["port"]), item["service"], "OPEN", item.get("banner") or "")
         if ports_table.row_count:
