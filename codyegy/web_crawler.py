@@ -37,13 +37,17 @@ class _InventoryParser(HTMLParser):
         elif tag == "form":
             self._form = {"method": values.get("method", "get").lower(),
                           "action": values.get("action", ""),
+                          "enctype": values.get("enctype", "application/x-www-form-urlencoded").lower(),
                           "inputs": [], "has_password": False,
                           "has_csrf_named_field": False}
             self.forms.append(self._form)
         elif tag in {"input", "textarea", "select", "button"} and self._form is not None:
             name = values.get("name", "")
             kind = values.get("type", tag).lower()
-            self._form["inputs"].append({"name": name[:80], "type": kind[:40]})
+            self._form["inputs"].append({"name": name[:80], "type": kind[:40],
+                                         "accept": values.get("accept", "")[:200],
+                                         "required": "required" in values,
+                                         "multiple": "multiple" in values})
             if kind == "password":
                 self._form["has_password"] = True
             if any(token in name.lower() for token in ("csrf", "xsrf", "nonce")):
@@ -171,7 +175,8 @@ def crawl_web_target(url: str, scope_file: str, *, authorized: bool = False,
             record = {"page": current, "method": form["method"] if form["method"] in {"get", "post"} else "other",
                       "action": action, "input_count": len(form["inputs"]),
                       "has_password_field": form["has_password"],
-                      "has_csrf_named_field": form["has_csrf_named_field"]}
+                      "has_csrf_named_field": form["has_csrf_named_field"],
+                      "enctype": form["enctype"], "inputs": form["inputs"]}
             page_forms.append(record)
             forms.append(record)
             if record["has_password_field"] and urlsplit(current).scheme != "https":

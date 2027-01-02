@@ -98,6 +98,20 @@ def main():
     web_audit.add_argument("url")
     web_audit.add_argument("--scope-file", required=True)
     web_audit.add_argument("--authorized", action="store_true")
+    input_probe = sub.add_parser("input-canary", help="Run inert GET-only reflection and database-error canaries")
+    input_probe.add_argument("url")
+    input_probe.add_argument("--scope-file", required=True)
+    input_probe.add_argument("--param", action="append", required=True, help="Explicit query parameter name; repeat up to 10 times")
+    input_probe.add_argument("--authorized", action="store_true")
+    authz = sub.add_parser("authz-matrix", help="Run GET-only access-control checks with client test sessions")
+    authz.add_argument("config_json", help="Local JSON config; session values must be environment variables")
+    authz.add_argument("--authorized", action="store_true")
+    web_review = sub.add_parser("web-review", help="Review authentication, upload and API inventory from saved JSON")
+    web_review.add_argument("crawl_json", help="JSON report produced by web-crawl")
+    web_review.add_argument("--api-json", help="Optional API inventory JSON report")
+    combine = sub.add_parser("report-combine", help="Combine same-target assessment JSON reports")
+    combine.add_argument("json_paths", nargs="+", help="Two or more local JSON assessment reports")
+    combine.add_argument("--output", default="reports/combined_assessment.json")
     pdf_report = sub.add_parser("report-pdf", help="Export a saved assessment JSON as branded PDF")
     pdf_report.add_argument("json_path")
     pdf_report.add_argument("--output", required=True)
@@ -129,7 +143,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
                                 max_pages=args.max_pages, max_depth=args.max_depth,
                                 delay=args.delay)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     if args.command == "web-audit":
         from .web_assessment import audit_web_target
@@ -148,6 +162,37 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = analyze_apk(args.path)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "input-canary":
+        from .input_canary import probe_get_parameters
+        if not args.authorized:
+            parser.error("Input canary checks require --authorized confirmation.")
+        data = probe_get_parameters(args.url, args.scope_file, args.param, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("[+] Report:", save_report(data))
+        return
+    if args.command == "authz-matrix":
+        from .authz_matrix import run_authorization_matrix
+        if not args.authorized:
+            parser.error("Authorization matrix requires --authorized confirmation.")
+        data = run_authorization_matrix(args.config_json, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "web-review":
+        from pathlib import Path
+        from .web_review import review_web_inventory
+        crawl_data = json.loads(Path(args.crawl_json).read_text(encoding="utf-8"))
+        api_data = json.loads(Path(args.api_json).read_text(encoding="utf-8")) if args.api_json else None
+        data = review_web_inventory(crawl_data, api_data)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "report-combine":
+        from .report_bundle import combine_assessment_files
+        data = combine_assessment_files(args.json_paths, args.output)
+        print("[+] Combined report:", data["report_file"])
+        print("Findings:", data["summary"])
         return
     if args.command == "report-pdf":
         from .report_pdf import export_pdf_report

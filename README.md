@@ -172,10 +172,90 @@ codyegy email you@example.com
 
 Without the key, the provider is reported as not_configured; no breach search is claimed.
 
+
+### Authentication, session and API review
+
+After a bounded crawl, generate a structured review report:
+
+```bash
+codyegy web-review reports/web_crawl_report.json --api-json reports/advanced_api_report.json
+```
+
+The review inventories password forms, POST/CSRF review needs, upload fields, and OpenAPI operation-level security declarations. It also records the session lifecycle, role matrix, cross-account access, injection/XSS and upload checks that remain to be performed. Inventory-only observations are not reported as confirmed vulnerabilities.
+
+For a limited GET-only authorization matrix, create a local JSON configuration. Put only environment-variable names in the file; never place session tokens in JSON:
+
+```json
+{
+  "base_url": "https://example.com/",
+  "scope_file": "scope.txt",
+  "accounts": {
+    "customer": {
+      "env": "CODYEGY_CUSTOMER_SESSION",
+      "header": "Cookie",
+      "prefix": ""
+    },
+    "admin": {
+      "env": "CODYEGY_ADMIN_SESSION",
+      "header": "Authorization",
+      "prefix": "Bearer "
+    }
+  },
+  "routes": [
+    {
+      "name": "profile",
+      "path": "/api/me",
+      "expected_status_by_role": {
+        "anonymous": [401, 403],
+        "customer": [200],
+        "admin": [200]
+      }
+    },
+    {
+      "name": "admin-dashboard",
+      "path": "/api/admin/dashboard",
+      "expected_status_by_role": {
+        "anonymous": [401, 403],
+        "customer": [403],
+        "admin": [200]
+      }
+    }
+  ]
+}
+```
+
+Set the test sessions in the local shell, then run:
+
+```bash
+export CODYEGY_CUSTOMER_SESSION='test-session-value'
+export CODYEGY_ADMIN_SESSION='test-admin-session-value'
+codyegy authz-matrix matrix.json --authorized
+```
+
+The matrix performs bounded GET requests only, checks the exact allowlisted hostname, does not retain response bodies, and never writes session values to reports. Use client-owned test accounts and synthetic data. A status mismatch is a review lead, not proof of an authorization flaw. It does not test POST/PUT/DELETE, login, logout, session rotation, or CSRF.
+
+For a narrow, non-destructive input review, specify parameter names explicitly:
+
+```bash
+codyegy input-canary https://example.com/search --scope-file scope.txt --param q --param category --authorized
+```
+
+This sends only an inert reflection marker and a single-quote syntax canary through GET parameters. It does not execute JavaScript or SQL, submit forms, or extract data. Reflection and database error signatures are reported as review leads, not confirmed XSS or SQL injection.
+
+Combine outputs from the same target into one client report, then export that combined JSON to HTML or PDF:
+
+```bash
+codyegy report-combine reports/web_audit.json reports/web_crawl.json reports/web_review.json reports/authz_matrix.json --output reports/client_assessment.json
+codyegy report-html reports/client_assessment.json
+codyegy report-pdf reports/client_assessment.json --output reports/client_assessment.pdf --client "Client Name"
+```
+
+The combiner rejects mixed targets, deduplicates findings by stable finding ID, preserves source coverage and limitations, and retains each finding's original confidence/status.
+
 ## Scope and limitations
 
 - No brute force, credential stuffing, exploit payloads, destructive tests, or data extraction.
-- No authenticated testing, full web crawler, or automatic validation of CVEs.
+- Authenticated access checks are limited to the opt-in GET-only matrix with client test sessions; login/logout, session rotation, write operations and full dynamic penetration tests are not automated.
 - Only the supplied hostname is actively checked; discovered subdomains remain passive candidates.
 - The advanced toolchain is opt-in, uses exact allowlisted hosts, and does not auto-install external tools.
 - OSINT search links are public-source leads, not proof of identity or ownership.
