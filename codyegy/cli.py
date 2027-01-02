@@ -152,6 +152,15 @@ No face recognition, password testing, credential attacks, exploitation or data 
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
         return
+    if args.command == "web-review":
+        from pathlib import Path
+        from .web_review import review_web_inventory
+        crawl_data = json.loads(Path(args.crawl_json).read_text(encoding="utf-8"))
+        api_data = json.loads(Path(args.api_json).read_text(encoding="utf-8")) if args.api_json else None
+        data = review_web_inventory(crawl_data, api_data)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
+        return
     if args.command == "report-pdf":
         from .report_pdf import export_pdf_report
         print("[+] PDF report:", export_pdf_report(args.json_path, args.output,
