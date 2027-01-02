@@ -1,0 +1,55 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from codyegy.web_full_scan import run_web_full_scan
+
+
+class WebFullScanTests(unittest.TestCase):
+    def _scope(self):
+        folder = tempfile.TemporaryDirectory()
+        path = Path(folder.name) / "scope.json"
+        path.write_text('{"allowed_hosts":["example.test"]}', encoding="utf-8")
+        return folder, path
+
+    def test_requires_authorization(self):
+        with self.assertRaises(PermissionError):
+            run_web_full_scan("https://example.test", "scope.json")
+
+    def test_runs_all_three_core_modules_and_combines_findings(self):
+        folder, path = self._scope()
+        try:
+            with patch("codyegy.web_full_scan.audit_web_target",
+                       return_value={"findings": [{"title": "headers"}]}), \
+                 patch("codyegy.web_full_scan.crawl_web_target",
+                       return_value={"findings": [{"title": "forms"}]}), \
+                 patch("codyegy.web_full_scan.inventory_openapi",
+                       return_value={"findings": [{"title": "api"}]}):
+                result = run_web_full_scan("https://example.test", str(path), authorized=True)
+            self.assertEqual(result["execution"]["modules_attempted"], 3)
+            self.assertEqual(result["execution"]["modules_completed"], 3)
+            self.assertEqual(len(result["findings"]), 3)
+            self.assertEqual(result["summary"]["total"], 3)
+        finally:
+            folder.cleanup()
+
+    def test_keeps_partial_results_when_one_module_fails(self):
+        folder, path = self._scope()
+        try:
+            with patch("codyegy.web_full_scan.audit_web_target",
+                       side_effect=RuntimeError("synthetic failure")), \
+                 patch("codyegy.web_full_scan.crawl_web_target",
+                       return_value={"findings": []}), \
+                 patch("codyegy.web_full_scan.inventory_openapi",
+                       return_value={"findings": []}):
+                result = run_web_full_scan("https://example.test", str(path), authorized=True)
+            self.assertEqual(result["execution"]["modules_completed"], 2)
+            self.assertEqual(len(result["execution"]["modules_failed"]), 1)
+            self.assertEqual(result["modules"]["web_configuration"]["status"], "failed")
+        finally:
+            folder.cleanup()
+
+
+if __name__ == "__main__":
+    unittest.main()
