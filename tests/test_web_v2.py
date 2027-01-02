@@ -6,7 +6,7 @@ from unittest.mock import patch, MagicMock
 
 from codyegy.web_scope import load_scope, validate_target
 from codyegy.web_findings import make_finding, summarize
-from codyegy.web_assessment import audit_web_target
+from codyegy.web_assessment import audit_web_target, _cookie_findings, _csp_findings
 
 class WebScopeV2Tests(unittest.TestCase):
     def setUp(self):
@@ -50,6 +50,29 @@ class WebScopeV2Tests(unittest.TestCase):
             result = audit_web_target("https://example.test", str(self.scope), authorized=True)
         self.assertGreater(result["summary"]["total"], 0)
         self.assertTrue(all(item["status"] == "potential" for item in result["findings"]))
+    def test_cookie_attributes_are_reported_as_potential(self):
+        findings = _cookie_findings("example.test", ["session=abc; Path=/"])
+        self.assertEqual(len(findings), 3)
+        self.assertTrue(all(item["status"] == "potential" for item in findings))
+        self.assertEqual({item["evidence"]["missing_attribute"] for item in findings},
+                         {"secure", "httponly", "samesite"})
+
+    def test_cookie_with_required_attributes_has_no_finding(self):
+        findings = _cookie_findings(
+            "example.test", ["session=abc; Secure; HttpOnly; SameSite=Lax"])
+        self.assertEqual(findings, [])
+
+    def test_csp_unsafe_directives_are_flagged(self):
+        findings = _csp_findings(
+            "example.test",
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'")
+        self.assertEqual(len(findings), 2)
+        self.assertTrue(all(item["status"] == "potential" for item in findings))
+
+    def test_csp_without_unsafe_directives_is_not_flagged(self):
+        self.assertEqual(
+            _csp_findings("example.test", "default-src 'self'; script-src 'self'"), [])
+
     def test_authorization_confirmation_required(self):
         with self.assertRaises(PermissionError):
             audit_web_target("https://example.test", str(self.scope))
