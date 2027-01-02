@@ -54,6 +54,15 @@ class WebReviewTests(unittest.TestCase):
         self.assertEqual(finding["status"], "needs_review")
         self.assertEqual(result["coverage"]["api"]["operations_without_declared_security"], 2)
 
+    def test_accepts_api_inventory_wrapped_by_advanced_report(self):
+        crawl = {"target": "https://example.test/", "scope": {"active_host": "example.test"}, "forms": []}
+        advanced = {"api_inventory": {"origin": "https://example.test", "descriptions": [
+            {"api_path_count": 1, "operation_count": 1, "operations_without_declared_security": 1,
+             "security_scheme_names": []}
+        ]}}
+        result = review_web_inventory(crawl, advanced)
+        self.assertEqual(result["coverage"]["api"]["operations"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
