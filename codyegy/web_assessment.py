@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from .web_scope import load_scope, validate_target, resolve_public_addresses
 from .web_findings import make_finding, summarize
 
-SECURITY_HEADERS = {
+class _NoRedirect(urllib.request.HTTPRedirectHandler):\n    def redirect_request(self, req, fp, code, msg, headers, newurl):\n        return None\n\nSECURITY_HEADERS = {
     "strict-transport-security": ("MEDIUM", "Use HSTS on HTTPS origins after validating all subdomains and deployment requirements."),
     "content-security-policy": ("MEDIUM", "Deploy a tested Content-Security-Policy appropriate to the application's resources."),
     "x-content-type-options": ("LOW", "Set X-Content-Type-Options: nosniff."),
@@ -26,7 +26,7 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
         "User-Agent": "CodyEgy/2.0 authorized-web-assessment",
         "Accept": "text/html,application/json;q=0.9,*/*;q=0.5"
     }, method="GET")
-    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()), _NoRedirect())
     findings, response_data = [], {}
     try:
         with opener.open(request, timeout=timeout) as response:
