@@ -7,6 +7,7 @@ API operations.
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 from .web_findings import make_finding, summarize
 
 
@@ -18,8 +19,11 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
         raise ValueError("Crawl report has no active scoped hostname.")
     if isinstance(api_inventory, dict) and isinstance(api_inventory.get("api_inventory"), dict):
         api_inventory = api_inventory["api_inventory"]
+    if api_inventory is not None and not isinstance(api_inventory, dict):
+        raise ValueError("API inventory report root must be an object.")
     if api_inventory is not None:
-        origin_host = str(api_inventory.get("origin", "")).split("://")[-1].split("/")[0].split(":")[0].lower().rstrip(".")
+        parsed_origin = urlsplit(str(api_inventory.get("origin", "")))
+        origin_host = (parsed_origin.hostname or "").lower().rstrip(".")
         if origin_host and origin_host != host:
             raise ValueError("API inventory and crawl report must refer to the same hostname.")
 
