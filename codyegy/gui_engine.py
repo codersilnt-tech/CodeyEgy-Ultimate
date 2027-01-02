@@ -39,7 +39,7 @@ def run_authorized_web_assessment(url: str, report_dir: str | Path, *,
         "project": "CodyEgy GUI authorized assessment",
         "allowed_hosts": [host],
         "authorization_reference": "user_confirmed_in_gui",
-    }, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return run_web_full_scan(
         normalized, str(scope_path), authorized=True,
         max_pages=max_pages, max_depth=max_depth, delay=delay,
