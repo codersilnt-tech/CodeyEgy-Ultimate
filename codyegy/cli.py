@@ -94,6 +94,13 @@ def main():
     web_crawl.add_argument("--max-pages", type=int, default=50)
     web_crawl.add_argument("--max-depth", type=int, default=3)
     web_crawl.add_argument("--delay", type=float, default=0.25)
+    web_full = sub.add_parser("web-full", help="Run the unified web configuration, crawl, and API inventory assessment")
+    web_full.add_argument("url")
+    web_full.add_argument("--scope-file", required=True)
+    web_full.add_argument("--authorized", action="store_true")
+    web_full.add_argument("--max-pages", type=int, default=50)
+    web_full.add_argument("--max-depth", type=int, default=3)
+    web_full.add_argument("--delay", type=float, default=0.25)
     web_audit = sub.add_parser("web-audit", help="Run an exact-scope low-impact web configuration assessment")
     web_audit.add_argument("url")
     web_audit.add_argument("--scope-file", required=True)
@@ -149,6 +156,16 @@ No face recognition, password testing, credential attacks, exploitation or data 
                                 delay=args.delay)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "web-full":
+        from .web_full_scan import run_web_full_scan
+        if not args.authorized:
+            parser.error("Full web scan requires --authorized confirmation.")
+        data = run_web_full_scan(args.url, args.scope_file, authorized=True,
+                                 max_pages=args.max_pages, max_depth=args.max_depth,
+                                 delay=args.delay)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
         return
     if args.command == "web-audit":
         from .web_assessment import audit_web_target
