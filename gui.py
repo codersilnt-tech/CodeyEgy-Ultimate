@@ -16,7 +16,8 @@ from PySide6.QtWidgets import (
     QTextEdit, QVBoxLayout, QWidget, QHeaderView
 )
 
-from codyegy.core import assess_website, osint_lookup, save_report
+from codyegy.core import osint_lookup, save_report
+from codyegy.gui_engine import run_authorized_web_assessment
 from codyegy.intelligence import image_intelligence, image_search_sources, domain_intelligence, ip_intelligence
 
 APP_DIR = Path(__file__).resolve().parent
@@ -184,45 +185,38 @@ class CodyEgyWindow(QMainWindow):
         self.run_task(lambda: self._scan_job(self.url.text().strip()), self.show_scan)
 
     def _scan_job(self, url):
-        data = assess_website(url, authorized=True); path = save_report(data, str(REPORT_DIR)); return data, path
+        data = run_authorized_web_assessment(url, REPORT_DIR, authorized=True)
+        path = save_report(data, str(REPORT_DIR))
+        return data, path
 
     def show_scan(self, result):
         data, path = result
         summary = data.get("summary", {})
-        evidence = data.get("evidence", {})
+        execution = data.get("execution", {})
+        quality = data.get("finding_quality", {})
         lines = [
-            "CODYEGY AUTHORIZED SURFACE ASSESSMENT",
-            f"Target: {data.get('scope', {}).get('active_target', data['target'])}",
+            "CODYEGY UNIFIED AUTHORIZED WEB ASSESSMENT",
+            f"Target: {data.get('target', 'not recorded')}",
             f"Report: {path}",
-            f"Resolved IPs: {', '.join(summary.get('resolved_ips', [])) or 'None'}",
-            f"Passive subdomain candidates: {summary.get('subdomain_candidates', 0)}",
-            f"Candidate names: {', '.join(evidence.get('subdomains', [])[:80]) or 'None'}",
-            f"HTTP status: {evidence.get('http', {}).get('status', 'Not available')}",
-            f"Server header: {evidence.get('http', {}).get('server_header', 'Not disclosed')}",
-            f"Technology hints: {json.dumps(evidence.get('web_recon', {}).get('technology_hints', {}), ensure_ascii=False)}",
-            f"JavaScript references: {len(evidence.get('web_recon', {}).get('javascript_references', []))}",
-            f"Sensitive path status checks: {len(evidence.get('web_recon', {}).get('sensitive_path_status', []))}",
-            f"CORS allow-origin: {evidence.get('web_recon', {}).get('cors', {}).get('allow_origin', 'Not observed')}",
+            f"Modules completed: {execution.get('modules_completed', 0)}/{execution.get('modules_attempted', 0)}",
+            f"Modules failed: {len(execution.get('modules_failed', []))}",
+            f"Findings: {summary.get('total', len(data.get('findings', [])))}",
+            f"Severity counts: {summary.get('severity_counts', {})}",
+            f"Raw module findings: {quality.get('raw_module_findings', 'not available')}",
+            f"Duplicates collapsed: {quality.get('duplicates_collapsed', 0)}",
             "",
-            "OPEN TCP PORTS / SERVICES",
+            "MODULE STATUS",
         ]
-        for port in evidence.get("port_scan", []):
-            if port.get("state") == "open":
-                lines.append(f"{port['port']}/tcp  OPEN  {port['service']}  {port.get('banner') or ''}")
-        if not summary.get("open_tcp_ports"):
-            lines.append("No open ports in the bounded common-port profile.")
-        lines += ["", "TLS REVIEW"]
-        for port, tls in evidence.get("tls", {}).items():
-            lines.append(f"{port}: {tls.get('protocol', 'unverified')} | {tls.get('cipher', '-')} | {tls.get('days_remaining', '-')} days to expiry")
-        ssh = evidence.get("ssh", {})
-        if ssh:
-            lines += ["", "SSH REVIEW", f"Reachable: {ssh.get('reachable')}", f"Banner: {ssh.get('banner') or 'Not disclosed'}"]
-        lines += ["", f"SEVERITY COUNTS: {summary.get('severity_counts', {})}", "", "FINDINGS — highest severity first"]
+        for name, module in data.get("modules", {}).items():
+            status = module.get("status", "completed") if isinstance(module, dict) else "unknown"
+            lines.append(f"{name}: {status}")
+        lines += ["", "FINDINGS — highest severity first"]
         for i, item in enumerate(data.get("findings", []), 1):
             lines += [
-                f"{i}. [{item['severity']}] {item['title']}",
-                f"   {item['description']}",
-                f"   Recommendation: {item['recommendation']}",
+                f"{i}. [{item.get('severity', 'INFO')}] [{item.get('status', 'unclassified')}] {item.get('title', 'Untitled')}",
+                f"   {item.get('description', '')}",
+                f"   Recommendation: {item.get('recommendation', '')}",
+                f"   Sources: {', '.join(item.get('source_modules', [])) or 'not recorded'}",
             ]
             if item.get("evidence"):
                 lines.append("   Evidence: " + json.dumps(item["evidence"], ensure_ascii=False))
@@ -230,7 +224,7 @@ class CodyEgyWindow(QMainWindow):
         if not data.get("findings"):
             lines.append("No findings from the checks performed.")
         lines += ["LIMITATIONS"] + ["• " + x for x in data.get("limitations", [])]
-        self.scan_output.setPlainText("\n".join(lines))
+        self.scan_output.setPlainText("\\n".join(lines))
         self.refresh_reports()
 
     def run_osint(self):
