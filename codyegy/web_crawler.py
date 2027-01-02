@@ -176,7 +176,7 @@ def crawl_web_target(url: str, scope_file: str, *, authorized: bool = False,
                       "action": action, "input_count": len(form["inputs"]),
                       "has_password_field": form["has_password"],
                       "has_csrf_named_field": form["has_csrf_named_field"],
-                      "enctype": form["enctype"]}
+                      "enctype": form["enctype"], "inputs": form["inputs"]}
             page_forms.append(record)
             forms.append(record)
             if record["has_password_field"] and urlsplit(current).scheme != "https":
