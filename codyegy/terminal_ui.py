@@ -47,23 +47,29 @@ def header():
     console.print("[dim]Termux + Linux | Shared assessment engine | Local-first reports[/dim]\n")
 
 def _render_result(data: dict, report_path: str):
+    network = data.get("modules", {}).get("network_surface", {})
+    evidence = data.get("evidence") or network.get("evidence", {})
+    summary = data.get("summary", {})
+    network_summary = network.get("summary", {})
+    resolved_ips = summary.get("resolved_ips", network_resolved_ips)
+    subdomain_count = summary.get("subdomain_candidates", network_subdomain_count)
+    open_ports = summary.get("open_tcp_ports", network_open_ports)
     if not RICH:
         if "findings" in data:
-            summary = data.get("summary", {})
             print("\n=== AUTHORIZED SURFACE ASSESSMENT ===")
             print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
             print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
             print("Subdomain candidates:", summary.get("subdomain_candidates", 0))
-            print("Candidate names:", ", ".join(data.get("evidence", {}).get("subdomains", [])[:30]) or "None")
+            print("Candidate names:", ", ".join(evidence.get("subdomains", [])[:30]) or "None")
             print("HTTP status:", data.get("evidence", {}).get("http", {}).get("status", "Not available"))
             print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
-            recon = data.get("evidence", {}).get("web_recon", {})
+            recon = evidence.get("web_recon", {})
             print("Technology hints:", json.dumps(recon.get("technology_hints", {}), ensure_ascii=False))
             print("JavaScript references:", len(recon.get("javascript_references", [])))
             print("Sensitive path status checks:", len(recon.get("sensitive_path_status", [])))
             print("CORS allow-origin:", recon.get("cors", {}).get("allow_origin", "Not observed"))
             print("\nPORT / SERVICE INVENTORY")
-            for item in data.get("evidence", {}).get("port_scan", []):
+            for item in evidence.get("port_scan", []):
                 if item.get("state") == "open":
                     print(f"  {item['port']:>5}/tcp  OPEN  {item['service']}  {item.get('banner') or ''}")
             print("\nFINDINGS (highest severity first)")
@@ -112,11 +118,11 @@ def _render_result(data: dict, report_path: str):
         dns_table = Table(title="DNS / IP inventory", box=box.SIMPLE)
         dns_table.add_column("Hostname", style="cyan")
         dns_table.add_column("IP address")
-        for address in data.get("evidence", {}).get("dns", {}).get("addresses", []):
+        for address in evidence.get("dns", {}).get("addresses", []):
             dns_table.add_row(data.get("scope", {}).get("active_target", ""), address)
         if dns_table.row_count:
             console.print(dns_table)
-        subdomains = data.get("evidence", {}).get("subdomains", [])
+        subdomains = evidence.get("subdomains", [])
         if subdomains:
             console.print(Panel("\n".join(subdomains[:80]), title="Passive subdomain candidates (CT logs)", border_style="dim"))
         tls_table = Table(title="TLS review", box=box.SIMPLE)
@@ -124,11 +130,11 @@ def _render_result(data: dict, report_path: str):
         tls_table.add_column("Protocol")
         tls_table.add_column("Cipher")
         tls_table.add_column("Days to expiry", justify="right")
-        for port, tls in data.get("evidence", {}).get("tls", {}).items():
+        for port, tls in evidence.get("tls", {}).items():
             tls_table.add_row(port, str(tls.get("protocol", "unverified")), str(tls.get("cipher", "-")), str(tls.get("days_remaining", "-")))
         if tls_table.row_count:
             console.print(tls_table)
-        ssh = data.get("evidence", {}).get("ssh", {})
+        ssh = evidence.get("ssh", {})
         if ssh:
             console.print(Panel(f"SSH reachable: {ssh.get('reachable')}\nBanner: {ssh.get('banner') or 'Not disclosed'}", title="SSH review", border_style="dim"))
         table = Table(title="Ranked security findings", box=box.ROUNDED, expand=True)
