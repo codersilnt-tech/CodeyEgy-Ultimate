@@ -107,9 +107,10 @@ def audit_web_surface(url: str, scope_file: str, *, authorized: bool = False,
         allow_credentials = headers.get("access-control-allow-credentials", "").lower()
         observations.append({"kind": "cors_preflight", "status": status,
                              "allow_origin": allow_origin or None,
-                             "allow_credentials": allow_credentials == "true"})
+                             "allow_credentials": allow_credentials == "true",
+                             "response_eligible": 200 <= status < 300})
         record_redirect("/", status, headers)
-        if allow_origin == "*" and allow_credentials == "true":
+        if 200 <= status < 300 and allow_origin == "*" and allow_credentials == "true":
             findings.append(make_finding(
                 title="CORS wildcard origin combined with credentials",
                 severity="HIGH", category="cors", asset=host,
@@ -117,7 +118,7 @@ def audit_web_surface(url: str, scope_file: str, *, authorized: bool = False,
                 recommendation="Use an explicit trusted-origin allowlist and do not combine wildcard origins with credentials.",
                 evidence={"allow_origin": allow_origin, "allow_credentials": True},
                 status="needs_review", confidence="high"))
-        elif allow_origin == probe_origin and allow_credentials == "true":
+        elif 200 <= status < 300 and allow_origin == probe_origin and allow_credentials == "true":
             findings.append(make_finding(
                 title="CORS appears to reflect an arbitrary Origin with credentials",
                 severity="HIGH", category="cors", asset=host,
@@ -125,7 +126,7 @@ def audit_web_surface(url: str, scope_file: str, *, authorized: bool = False,
                 recommendation="Validate Origin against a strict allowlist and reject untrusted origins.",
                 evidence={"allow_origin": allow_origin, "allow_credentials": True},
                 status="needs_review", confidence="high"))
-        elif allow_origin == "*":
+        elif 200 <= status < 300 and allow_origin == "*":
             findings.append(make_finding(
                 title="CORS allows any origin",
                 severity="LOW", category="cors", asset=host,
