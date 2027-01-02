@@ -112,7 +112,8 @@ def discover_api_descriptions(raw_url: str, timeout: int = 8, max_bytes: int = 1
                                                  "swagger" if "swagger" in spec else "json")
                         paths = spec.get("paths", {})
                         item["api_path_count"] = len(paths) if isinstance(paths, dict) else 0
-                        schemes = spec.get("components", {}).get("securitySchemes", {})
+                        components = spec.get("components", {})
+                        schemes = components.get("securitySchemes", {}) if isinstance(components, dict) else {}
                         if not schemes:
                             schemes = spec.get("securityDefinitions", {})
                         item["security_scheme_names"] = sorted(schemes) if isinstance(schemes, dict) else []
