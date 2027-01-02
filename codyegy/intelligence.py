@@ -223,24 +223,97 @@ def save_intelligence_report(data: dict[str, Any], directory: str = "reports") -
 
 
 def export_html_report(json_path: str | Path, output_path: str | Path | None = None) -> str:
-    """Render a locally saved JSON report as a self-contained escaped HTML document."""
+    """Render a standalone, escaped HTML assessment report from local JSON."""
     import html
+
     source = _safe_file(json_path, max_bytes=10 * 1024 * 1024)
     data = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("Report root must be a JSON object.")
+
+    def esc(value: Any) -> str:
+        if value is None:
+            return "—"
+        if isinstance(value, (dict, list)):
+            value = json.dumps(value, indent=2, ensure_ascii=False)
+        return html.escape(str(value), quote=True)
+
+    def has_arabic(value: Any) -> bool:
+        if isinstance(value, dict):
+            return any(has_arabic(k) or has_arabic(v) for k, v in value.items())
+        if isinstance(value, list):
+            return any(has_arabic(item) for item in value)
+        return isinstance(value, str) and any(0x0600 <= ord(char) <= 0x06ff for char in value)
+
+    title_text = str(data.get("module") or data.get("assessment_type") or "CodyEgy report")
+    title = esc(title_text)
+    findings = data.get("findings", [])
+    if not isinstance(findings, list):
+        findings = []
+    summary = data.get("summary") if isinstance(data.get("summary"), dict) else {}
+    counts = summary.get("severity_counts") if isinstance(summary.get("severity_counts"), dict) else {}
+    levels = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
+    cards = "".join(
+        f'<section class="metric"><span>{level}</span><strong>{esc(counts.get(level, 0))}</strong></section>'
+        for level in levels
+    )
+    rows = []
+    for index, item in enumerate(findings, 1):
+        if not isinstance(item, dict):
+            continue
+        severity = str(item.get("severity", "INFO")).upper()
+        rows.append(
+            '<article class="finding">'
+            f'<div class="finding-head"><span class="pill {html.escape(severity.lower(), quote=True)}">{esc(severity)}</span>'
+            f'<span class="finding-id">{esc(item.get("id", f"F-{index:03d}"))}</span></div>'
+            f'<h2>{esc(item.get("title", "Untitled finding"))}</h2>'
+            f'<p>{esc(item.get("description", ""))}</p>'
+            f'<p><b>Status:</b> {esc(item.get("status", "not specified"))} '
+            f'<b>Asset:</b> {esc(item.get("asset", "not specified"))}</p>'
+            f'<details><summary>Evidence and remediation</summary>'
+            f'<h3>Evidence</h3><pre dir="auto">{esc(item.get("evidence", "Not supplied"))}</pre>'
+            f'<h3>Recommendation</h3><p>{esc(item.get("recommendation", "Not supplied"))}</p>'
+            '</details></article>'
+        )
+    if not rows:
+        rows.append('<p class="empty">No findings were recorded by the checks performed.</p>')
+    limitations = data.get("limitations", [])
+    limitation_html = "".join(f"<li>{esc(item)}</li>" for item in limitations) if isinstance(limitations, list) else ""
+    rtl = has_arabic(data)
+    direction = "rtl" if rtl else "ltr"
+    language = "ar" if rtl else "en"
+    target = esc(data.get("target") or data.get("domain") or data.get("ip") or "Not specified")
+    created = esc(data.get("created_utc") or data.get("timestamp") or "Not supplied")
+    total = esc(summary.get("total", len(findings)))
+    document = f"""<!doctype html>
+<html lang="{language}" dir="{direction}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title} — CodyEgy</title>
+<style>
+:root{{--bg:#0b1220;--panel:#132238;--line:#29425e;--text:#e7eef8;--muted:#a9bdd2;--accent:#54d6ff}}
+*{{box-sizing:border-box}}body{{font:15px/1.65 system-ui,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:28px}}
+main{{max-width:1050px;margin:auto}}header,.panel,.finding{{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}}
+h1{{color:var(--accent);margin:0 0 8px}}h2{{font-size:1.12rem;margin:12px 0 4px}}h3{{font-size:.95rem;color:var(--accent)}}
+.meta{{color:var(--muted);overflow-wrap:anywhere}}.metrics{{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px}}
+.metric{{background:#0d192a;border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;justify-content:space-between;gap:8px}}
+.metric span{{font-size:.78rem;color:var(--muted)}}.metric strong{{font-size:1.2rem}}
+.finding-head{{display:flex;justify-content:space-between;align-items:center;gap:10px}}.pill{{border-radius:20px;padding:2px 10px;font-size:.78rem;font-weight:700;background:#30445b}}
+.pill.critical,.pill.high{{background:#652b35}}.pill.medium{{background:#66502a}}.pill.low{{background:#24516a}}
+.finding-id{{color:var(--muted);font-family:monospace}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1727;border:1px solid var(--line);border-radius:8px;padding:12px;max-height:360px;overflow:auto;text-align:start}}
+summary{{cursor:pointer;color:var(--accent)}}.empty{{color:var(--muted)}}li{{margin:6px 0}}footer{{color:var(--muted);font-size:.8rem;text-align:center;margin-top:24px}}
+@media print{{body{{background:#fff;color:#111;padding:0}}header,.panel,.finding{{background:#fff;color:#111;border:1px solid #bbb;break-inside:avoid}}.meta,footer{{color:#444}}pre{{background:#f4f4f4;color:#111}}details{{display:block}}}}
+</style></head>
+<body><main>
+<header><h1>CodyEgy Security Assessment</h1><div class="meta">{title}</div>
+<p><b>Target:</b> {target}</p><p><b>Generated:</b> {created}</p>
+<p><b>Total findings:</b> {total}</p></header>
+<section class="panel"><h2>Executive summary</h2><div class="metrics">{cards}</div></section>
+<section><h2>Detailed findings</h2>{''.join(rows)}</section>
+<section class="panel"><h2>Scope and limitations</h2><ul>{limitation_html}</ul></section>
+<footer>Confidential — CodyEgy | Generated locally; validate findings before client delivery.</footer>
+</main></body></html>"""
     destination = Path(output_path).expanduser() if output_path else source.with_suffix(".html")
-    payload = html.escape(json.dumps(data, indent=2, ensure_ascii=False))
-    title = html.escape(str(data.get("module") or data.get("assessment_type") or "CodyEgy report"))
-    document = ("<!doctype html><html lang='en'><meta charset='utf-8'>"
-                "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                f"<title>{title} — CodyEgy</title>"
-                "<style>body{font:15px system-ui,sans-serif;background:#0b1220;color:#e7eef8;"
-                "margin:2rem;line-height:1.5}main{max-width:1100px;margin:auto}h1{color:#54d6ff}"
-                "pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111f32;"
-                "border:1px solid #29425e;border-radius:12px;padding:1.2rem}</style>"
-                f"<main><h1>CodyEgy — {title}</h1><p>Generated locally from {html.escape(source.name)}</p>"
-                f"<pre>{payload}</pre></main></html>")
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(document, encoding="utf-8")
     return str(destination)
