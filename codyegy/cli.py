@@ -120,7 +120,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
             parser.error("Web audit requires --authorized confirmation.")
         data = audit_web_target(args.url, args.scope_file, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     if args.command == "compare":
         print("[+] Comparison report:", compare_report_files(
