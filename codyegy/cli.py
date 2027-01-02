@@ -9,7 +9,7 @@ from .history import compare_report_files
 def show(data):
     if "findings" in data:
         summary = data.get("summary", {})
-        print("\\n=== CODYEGY AUTHORIZED SURFACE ASSESSMENT ===")
+        print("\n=== CODYEGY AUTHORIZED SURFACE ASSESSMENT ===")
         print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
         print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
         print("Passive subdomain candidates:", summary.get("subdomain_candidates", 0))
@@ -23,7 +23,7 @@ def show(data):
         print("JavaScript references:", len(recon.get("javascript_references", [])))
         print("Sensitive-path status checks:", len(recon.get("sensitive_path_status", [])))
         print("CORS observation:", recon.get("cors", {}).get("allow_origin", "Not observed"))
-        print("\\n--- OPEN PORTS / SERVICES ---")
+        print("\n--- OPEN PORTS / SERVICES ---")
         for port in data.get("evidence", {}).get("port_scan", []):
             if port.get("state") == "open":
                 print(f"{port['port']:>5}/tcp  OPEN  {port['service']}  {port.get('banner') or ''}")
@@ -32,7 +32,7 @@ def show(data):
         ssh = data.get("evidence", {}).get("ssh", {})
         if ssh:
             print("SSH:", ssh.get("banner") or "reachable; banner not disclosed")
-        print("\\n--- RANKED FINDINGS ---")
+        print("\n--- RANKED FINDINGS ---")
         for i, item in enumerate(data["findings"], 1):
             print(f"{i}. [{item['severity']}] {item['title']}")
             print(f"   {item['description']}")
@@ -44,7 +44,7 @@ def show(data):
         print("Severity totals:", summary.get("severity_counts", {}))
     else:
         print(json.dumps(data, indent=2, ensure_ascii=False))
-    print("\\nLimitations:")
+    print("\nLimitations:")
     for item in data.get("limitations", []):
         print(f"- {item}")
 
@@ -87,6 +87,8 @@ def main():
     compare.add_argument("--output", default="comparison.json")
     apk = sub.add_parser("apk", help="Analyze an Android APK locally (optional android extra)")
     apk.add_argument("path", help="Path to a local APK file")
+    ios = sub.add_parser("ipa", help="Analyze an iOS IPA archive locally (static only)")
+    ios.add_argument("path", help="Path to a local IPA file")
     web_crawl = sub.add_parser("web-crawl", help="Crawl an exact authorized hostname and inventory pages/forms")
     web_crawl.add_argument("url")
     web_crawl.add_argument("--scope-file", required=True)
@@ -112,6 +114,7 @@ def main():
         print("""CodyEgy 5.0 — defensive assessment and public-source OSINT
 Website: codyegy scan https://your-domain.example --authorized
 APK: codyegy apk ./application.apk (install the optional android extra)
+IPA: codyegy ipa ./application.ipa (local static analysis)
 Image: codyegy image ./photo.jpg [--ocr]
 Reverse image: codyegy image-search ./photo.jpg (manual upload at official providers)
 Domain/IP: codyegy domain example.org | codyegy ip 8.8.8.8
@@ -129,7 +132,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
                                 max_pages=args.max_pages, max_depth=args.max_depth,
                                 delay=args.delay)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     if args.command == "web-audit":
         from .web_assessment import audit_web_target
@@ -146,6 +149,12 @@ No face recognition, password testing, credential attacks, exploitation or data 
     if args.command == "apk":
         from .apk_analyzer import analyze_apk
         data = analyze_apk(args.path)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "ipa":
+        from .ios_analyzer import analyze_ipa
+        data = analyze_ipa(args.path)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
         return
