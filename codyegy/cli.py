@@ -98,6 +98,9 @@ def main():
     web_audit.add_argument("url")
     web_audit.add_argument("--scope-file", required=True)
     web_audit.add_argument("--authorized", action="store_true")
+    authz = sub.add_parser("authz-matrix", help="Run GET-only access-control checks with client test sessions")
+    authz.add_argument("config_json", help="Local JSON config; session values must be environment variables")
+    authz.add_argument("--authorized", action="store_true")
     web_review = sub.add_parser("web-review", help="Review authentication, upload and API inventory from saved JSON")
     web_review.add_argument("crawl_json", help="JSON report produced by web-crawl")
     web_review.add_argument("--api-json", help="Optional API inventory JSON report")
@@ -151,6 +154,14 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = analyze_apk(args.path)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "authz-matrix":
+        from .authz_matrix import run_authorization_matrix
+        if not args.authorized:
+            parser.error("Authorization matrix requires --authorized confirmation.")
+        data = run_authorization_matrix(args.config_json, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
         return
     if args.command == "web-review":
         from pathlib import Path
