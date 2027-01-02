@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from .web_assessment import audit_web_target
 from .web_crawler import crawl_web_target
@@ -31,7 +32,13 @@ def _finding_key(item: dict[str, Any]) -> tuple[str, str, str]:
     elif "cookie" in title and ("secure" in title or evidence.get("missing_attribute") == "secure"):
         category = "cookie_security"
         title = "cookie missing secure"
-    asset = str(item.get("asset") or item.get("target") or "").lower().rstrip("/")
+    asset = str(item.get("asset") or item.get("target") or "").strip().lower().rstrip("/")
+    if "://" in asset:
+        parsed_asset = urlsplit(asset)
+        asset = (parsed_asset.hostname or "").lower().rstrip(".")
+        if parsed_asset.port:
+            asset += f":{parsed_asset.port}"
+        asset += parsed_asset.path.rstrip("/")
     if category == "cookie_security":
         cookie_name = str(evidence.get("cookie_name") or "")
         asset = asset + "|" + cookie_name.lower()
