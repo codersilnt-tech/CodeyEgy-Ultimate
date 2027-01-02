@@ -39,7 +39,9 @@ class AssessmentHistoryTests(unittest.TestCase):
             {"target": "example.test", "findings": [{"title": "Issue", "evidence": {"secret": "token"}}]},
             {"target": "example.test", "findings": [{"title": "Issue", "evidence": {"secret": "changed"}}]},
         )
-        self.assertNotIn("evidence", json.dumps(result))
+        serialized = json.dumps(result)
+        self.assertNotIn("token", serialized)
+        self.assertNotIn("changed", serialized)
         self.assertEqual(result["summary"]["unchanged"], 1)
 
     def test_writes_comparison_json(self):
