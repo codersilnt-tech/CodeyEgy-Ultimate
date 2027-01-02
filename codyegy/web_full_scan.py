@@ -7,6 +7,7 @@ from typing import Any
 from .web_assessment import audit_web_target
 from .web_crawler import crawl_web_target
 from .api_spec import inventory_openapi
+from .web_surface_audit import audit_web_surface
 from .web_findings import summarize
 
 
@@ -31,6 +32,8 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
             max_depth=max_depth, delay=delay)),
         ("api_spec_inventory", lambda: inventory_openapi(
             url, str(scope), authorized=True, delay=delay)),
+        ("surface_checks", lambda: audit_web_surface(
+            url, str(scope), authorized=True, delay=delay)),
     )
     for name, run in jobs:
         try:
@@ -40,9 +43,16 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
             modules[name] = {"status": "failed", "error_type": type(exc).__name__}
             errors.append({"module": name, "error": str(exc)[:300]})
 
-    target = next((item.get("target") or item.get("scope", {}).get("active_target")
-                   for item in modules.values() if isinstance(item, dict)
-                   and (item.get("target") or item.get("scope", {}).get("active_target"))), url)
+    target = url
+    for item in modules.values():
+        if not isinstance(item, dict):
+            continue
+        candidate = item.get("target")
+        if not candidate and isinstance(item.get("scope"), dict):
+            candidate = item["scope"].get("active_target")
+        if candidate:
+            target = candidate
+            break
     findings: list[dict] = []
     for module in modules.values():
         if isinstance(module, dict) and isinstance(module.get("findings"), list):
@@ -61,7 +71,7 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
             "modules_failed": errors,
         },
         "limitations": [
-            "This orchestrates HTTP/TLS configuration checks, bounded same-host GET crawling, and conventional OpenAPI discovery.",
+            "This orchestrates HTTP/TLS configuration, bounded same-host GET crawling, OpenAPI discovery, CORS preflight, discovery-file status checks, and sensitive-path HEAD checks.",
             "Forms are inventoried but not submitted; discovered API operations are inventoried but not invoked.",
             "This does not prove absence of vulnerabilities and does not replace authenticated role, IDOR, upload, business-logic, or manual testing.",
             "Each submodule enforces the exact-host scope file; discovered hosts are not automatically scanned.",
