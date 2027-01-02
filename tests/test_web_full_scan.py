@@ -20,16 +20,18 @@ class WebFullScanTests(unittest.TestCase):
     def test_runs_all_three_core_modules_and_combines_findings(self):
         folder, path = self._scope()
         try:
-            with patch("codyegy.web_full_scan.audit_web_target",
+            with patch("codyegy.web_full_scan.audit_web_surface",
+                       return_value={"findings": [{"title": "cors"}]}), \
+                 patch("codyegy.web_full_scan.audit_web_target",
                        return_value={"findings": [{"title": "headers"}]}), \
                  patch("codyegy.web_full_scan.crawl_web_target",
                        return_value={"findings": [{"title": "forms"}]}), \
                  patch("codyegy.web_full_scan.inventory_openapi",
                        return_value={"findings": [{"title": "api"}]}):
                 result = run_web_full_scan("https://example.test", str(path), authorized=True)
-            self.assertEqual(result["execution"]["modules_attempted"], 3)
-            self.assertEqual(result["execution"]["modules_completed"], 3)
-            self.assertEqual(len(result["findings"]), 3)
+            self.assertEqual(result["execution"]["modules_attempted"], 4)
+            self.assertEqual(result["execution"]["modules_completed"], 4)
+            self.assertEqual(len(result["findings"]), 4)
             self.assertEqual(result["summary"]["total"], 3)
         finally:
             folder.cleanup()
@@ -37,7 +39,9 @@ class WebFullScanTests(unittest.TestCase):
     def test_keeps_partial_results_when_one_module_fails(self):
         folder, path = self._scope()
         try:
-            with patch("codyegy.web_full_scan.audit_web_target",
+            with patch("codyegy.web_full_scan.audit_web_surface",
+                       return_value={"findings": []}), \
+                 patch("codyegy.web_full_scan.audit_web_target",
                        side_effect=RuntimeError("synthetic failure")), \
                  patch("codyegy.web_full_scan.crawl_web_target",
                        return_value={"findings": []}), \
