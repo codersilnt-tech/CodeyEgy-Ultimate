@@ -384,3 +384,8 @@ codyegy domain example.com
 ```
 
 This is passive DNS metadata only: it does not enumerate guessed DKIM selectors, send mail, or identify domain users. If dnspython is not installed, the command reports that the optional enrichment is unavailable while retaining the existing DNS/RDAP result.
+
+
+### Synthetic cross-account object access review (BOLA/IDOR)
+
+Use `codyegy object-access-audit object-access-test.json --authorized` with two or more client-owned test accounts and synthetic objects created for the assessment. This performs GET-only owner/non-owner status comparisons, retains no response bodies or session values, and reports non-owner 2xx responses as high-priority review leads. See [docs/OBJECT_ACCESS_AUDIT.md](docs/OBJECT_ACCESS_AUDIT.md) for the configuration format and safety limits.
