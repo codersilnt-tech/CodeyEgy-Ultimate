@@ -126,7 +126,7 @@ def discover_api_descriptions(raw_url: str, timeout: int = 8, max_bytes: int = 1
                                 method_name = str(method).lower()
                                 if method_name not in {"get", "post", "put", "patch", "delete", "head", "options", "trace"} or not isinstance(operation, dict):
                                     continue
-                                secured = bool(operation.get("security")) or global_security
+                                secured = bool(operation["security"]) if "security" in operation else global_security
                                 operations.append({"method": method_name.upper(),
                                                    "path": str(route)[:512],
                                                    "security_declared": secured,
