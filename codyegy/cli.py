@@ -4,6 +4,7 @@ import json
 from .core import assess_website, osint_lookup, save_report
 from .intelligence import (image_intelligence, image_search_sources, domain_intelligence,
                           ip_intelligence, email_exposure, export_html_report)
+from .history import compare_report_files
 
 def show(data):
     if "findings" in data:
@@ -80,6 +81,10 @@ def main():
     html_report = sub.add_parser("report-html", help="Export a saved JSON report as standalone HTML")
     html_report.add_argument("json_path")
     html_report.add_argument("--output")
+    compare = sub.add_parser("compare", help="Compare two local assessment JSON reports")
+    compare.add_argument("baseline_json")
+    compare.add_argument("current_json")
+    compare.add_argument("--output", default="comparison.json")
     web_audit = sub.add_parser("web-audit", help="Run an exact-scope low-impact web configuration assessment")
     web_audit.add_argument("url")
     web_audit.add_argument("--scope-file", required=True)
@@ -113,6 +118,10 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = audit_web_target(args.url, args.scope_file, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\\n[+] Report:", save_report(data))
+        return
+    if args.command == "compare":
+        print("[+] Comparison report:", compare_report_files(
+              args.baseline_json, args.current_json, args.output))
         return
     if args.command == "report-pdf":
         from .report_pdf import export_pdf_report
