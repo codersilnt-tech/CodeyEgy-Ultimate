@@ -87,6 +87,13 @@ def main():
     compare.add_argument("--output", default="comparison.json")
     apk = sub.add_parser("apk", help="Analyze an Android APK locally (optional android extra)")
     apk.add_argument("path", help="Path to a local APK file")
+    web_crawl = sub.add_parser("web-crawl", help="Crawl an exact authorized hostname and inventory pages/forms")
+    web_crawl.add_argument("url")
+    web_crawl.add_argument("--scope-file", required=True)
+    web_crawl.add_argument("--authorized", action="store_true")
+    web_crawl.add_argument("--max-pages", type=int, default=50)
+    web_crawl.add_argument("--max-depth", type=int, default=3)
+    web_crawl.add_argument("--delay", type=float, default=0.25)
     web_audit = sub.add_parser("web-audit", help="Run an exact-scope low-impact web configuration assessment")
     web_audit.add_argument("url")
     web_audit.add_argument("--scope-file", required=True)
@@ -113,6 +120,16 @@ Exposure: codyegy exposure ADDRESS --allow-external (requires HIBP_API_KEY)
 Only assess systems and data you own or are authorized to review.
 No face recognition, password testing, credential attacks, exploitation or data extraction.
 """)
+        return
+    if args.command == "web-crawl":
+        from .web_crawler import crawl_web_target
+        if not args.authorized:
+            parser.error("Web crawl requires --authorized confirmation.")
+        data = crawl_web_target(args.url, args.scope_file, authorized=True,
+                                max_pages=args.max_pages, max_depth=args.max_depth,
+                                delay=args.delay)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
         return
     if args.command == "web-audit":
         from .web_assessment import audit_web_target

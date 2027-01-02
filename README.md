@@ -214,3 +214,14 @@ codyegy apk ./application.apk
 ~~~
 
 The analyzer reads APKs locally and never uploads or executes them. It reports manifest permissions, exported activities/services/receivers/providers, debuggable/backup/cleartext settings, package/version metadata, APK SHA-256, and signing certificate fingerprints when exposed by the parser. This is static triage, not a full dynamic assessment; compiled resources, DEX behavior, native code, and runtime traffic are not fully analyzed. An exported component is not automatically a vulnerability. Androguard is not included in the default Termux, Linux GUI, or Buildozer Android dependencies.
+
+
+### Authorized web crawling
+
+CodyEgy can inventory pages, same-host links, forms, and script references within an exact-host scope. It uses bounded GET-only requests, strips query strings, blocks redirects and cross-host links, and never submits forms or executes exploit payloads.
+
+```bash
+codyegy web-crawl https://example.com --scope-file scope.json --authorized --max-pages 50 --max-depth 3 --delay 0.25
+```
+
+The crawl is an attack-surface inventory and safe review aid, not a claim of complete penetration testing. Findings such as a POST form without an obvious CSRF-named field require manual validation.
