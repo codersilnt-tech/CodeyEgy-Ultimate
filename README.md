@@ -345,3 +345,30 @@ codyegy session-audit session-test.json --authorized
 ```
 
 This initial implementation supports cookie-based sessions and form or JSON login bodies. CSRF token discovery, MFA, bearer tokens returned in JSON, privilege-change rotation, and expiry timing are explicitly reported as limitations. HTTP is refused unless `allow_http_for_staging` is enabled for isolated staging.
+
+
+### Unified website scan
+
+Run the core exact-host web checks from one command:
+
+```bash
+codyegy web-full https://staging.example.test --scope-file scope.json --authorized
+```
+
+The orchestrator runs HTTP/TLS and security-header checks, a bounded same-host GET crawl that inventories pages/forms/scripts, and conventional OpenAPI/Swagger discovery. It combines findings and preserves partial results if one module fails. It does not submit forms or invoke discovered API operations.
+
+### Egyptian vehicle plate format
+
+```bash
+codyegy plate-egypt '١٢٣ س د ر'
+```
+
+This validates common standard plate shapes and normalizes Arabic digits. It does not verify registration or query an official registry. No owner identity or personal data is accessed. A live lookup requires an authorized official service integration; CodyEgy does not invent or scrape a private registry.
+
+### Session lifecycle
+
+```bash
+codyegy session-audit session-test.json --authorized
+```
+
+Uses client test-account credentials from environment variables and checks login, protected access, logout, and replay of the same session after logout.
