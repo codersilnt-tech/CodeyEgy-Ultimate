@@ -34,7 +34,9 @@ def run_authorized_web_assessment(url: str, report_dir: str | Path, *,
     folder = Path(report_dir).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     safe_name = host.replace(":", "_")
-    scope_path = folder / f".codyegy_gui_scope_{safe_name}.json"
+    scope_folder = folder / ".scopes"
+    scope_folder.mkdir(parents=True, exist_ok=True)
+    scope_path = scope_folder / f"gui_scope_{safe_name}.json"
     scope_path.write_text(json.dumps({
         "project": "CodyEgy GUI authorized assessment",
         "allowed_hosts": [host],
