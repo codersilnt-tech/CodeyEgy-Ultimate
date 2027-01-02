@@ -19,6 +19,10 @@ class WebScopeV2Tests(unittest.TestCase):
         scope = load_scope(self.scope)
         with self.assertRaises(PermissionError):
             validate_target("https://outside.test", scope)
+    def test_nonstandard_port_rejected(self):
+        scope = load_scope(self.scope)
+        with self.assertRaises(PermissionError):
+            validate_target("https://example.test:8443", scope)
     def test_wildcards_rejected(self):
         self.scope.write_text('{"allowed_hosts":["*.example.test"]}', encoding="utf-8")
         with self.assertRaises(ValueError):
