@@ -9,6 +9,8 @@ from .web_crawler import crawl_web_target
 from .api_spec import inventory_openapi
 from .web_surface_audit import audit_web_surface
 from .web_findings import summarize
+from .core import assess_website
+from .web_scope import load_scope, validate_target, resolve_public_addresses
 
 
 def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
@@ -23,9 +25,14 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
     if not 1 <= max_pages <= 200 or not 0 <= max_depth <= 5 or not 0.1 <= delay <= 2:
         raise ValueError("Scan bounds are outside the supported safe range.")
 
+    # Validate the exact authorized host before invoking the legacy network inventory engine.
+    host, _ = validate_target(url, load_scope(scope))
+    resolve_public_addresses(host)
+
     modules: dict[str, Any] = {}
     errors: list[dict[str, str]] = []
     jobs = (
+        ("network_surface", lambda: assess_website(url, authorized=True)),
         ("web_configuration", lambda: audit_web_target(url, str(scope), authorized=True)),
         ("site_inventory", lambda: crawl_web_target(
             url, str(scope), authorized=True, max_pages=max_pages,
@@ -71,9 +78,9 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
             "modules_failed": errors,
         },
         "limitations": [
-            "This orchestrates HTTP/TLS configuration, bounded same-host GET crawling, OpenAPI discovery, CORS preflight, discovery-file status checks, and sensitive-path HEAD checks.",
+            "This orchestrates DNS/CT and bounded common TCP-port inventory, HTTP/TLS configuration, same-host GET crawling, OpenAPI discovery, CORS preflight, discovery-file status checks, and sensitive-path HEAD checks.",
             "Forms are inventoried but not submitted; discovered API operations are inventoried but not invoked.",
             "This does not prove absence of vulnerabilities and does not replace authenticated role, IDOR, upload, business-logic, or manual testing.",
-            "Each submodule enforces the exact-host scope file; discovered hosts are not automatically scanned.",
+            "The exact hostname is validated against the scope before the legacy network inventory runs; CT names are passive candidates and are not automatically scanned.",
         ],
     }
