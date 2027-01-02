@@ -23,6 +23,18 @@ class WebScopeV2Tests(unittest.TestCase):
         scope = load_scope(self.scope)
         with self.assertRaises(PermissionError):
             validate_target("https://example.test:8443", scope)
+    def test_scheme_port_mismatch_rejected(self):
+        scope = load_scope(self.scope)
+        with self.assertRaises(PermissionError):
+            validate_target("https://example.test:80", scope)
+        with self.assertRaises(PermissionError):
+            validate_target("http://example.test:443", scope)
+
+    def test_invalid_hostname_syntax_rejected(self):
+        self.scope.write_text('{"allowed_hosts":["bad_host.example"]}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            load_scope(self.scope)
+
     def test_wildcards_rejected(self):
         self.scope.write_text('{"allowed_hosts":["*.example.test"]}', encoding="utf-8")
         with self.assertRaises(ValueError):
