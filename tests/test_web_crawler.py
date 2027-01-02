@@ -3,7 +3,7 @@ import unittest
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
-from codyegy.web_crawler import _safe_url, _InventoryParser, crawl_web_target
+from codyegy.web_crawler import _safe_url, _extract_api_paths, _InventoryParser, crawl_web_target
 
 
 class WebCrawlerTests(unittest.TestCase):
@@ -12,6 +12,19 @@ class WebCrawlerTests(unittest.TestCase):
                          "https://example.com/b")
         self.assertIsNone(_safe_url("https://example.com/a", "https://other.example/b", "example.com"))
         self.assertIsNone(_safe_url("https://example.com/a", "//other.example/b", "example.com"))
+
+    def test_extract_api_paths_from_javascript_without_cross_host_routes(self):
+        script = """
+        fetch('/api/v1/profile');
+        axios.get('/graphql');
+        fetch('https://evil.example/collect');
+        const route = "/api/v2/items";
+        """
+        found = _extract_api_paths(script, "https://example.com/assets/app.js", "example.com")
+        self.assertIn("https://example.com/api/v1/profile", found)
+        self.assertIn("https://example.com/graphql", found)
+        self.assertIn("https://example.com/api/v2/items", found)
+        self.assertFalse(any("evil.example" in item for item in found))
 
     def test_parser_inventories_forms_and_scripts(self):
         parser = _InventoryParser()
