@@ -35,13 +35,15 @@ class AssessmentHistoryTests(unittest.TestCase):
             compare_reports({"target": "one.test"}, {"target": "two.test"})
 
     def test_does_not_copy_raw_evidence(self):
+        old_secret = "private-evidence-payload-old"
+        new_secret = "private-evidence-payload-new"
         result = compare_reports(
-            {"target": "example.test", "findings": [{"title": "Issue", "evidence": {"secret": "token"}}]},
-            {"target": "example.test", "findings": [{"title": "Issue", "evidence": {"secret": "changed"}}]},
+            {"target": "example.test", "findings": [{"title": "Issue", "evidence": {"secret": old_secret}}]},
+            {"target": "example.test", "findings": [{"title": "Issue", "evidence": {"secret": new_secret}}]},
         )
         serialized = json.dumps(result)
-        self.assertNotIn("token", serialized)
-        self.assertNotIn("changed", serialized)
+        self.assertNotIn(old_secret, serialized)
+        self.assertNotIn(new_secret, serialized)
         self.assertEqual(result["summary"]["unchanged"], 1)
 
     def test_writes_comparison_json(self):
