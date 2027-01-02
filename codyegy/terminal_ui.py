@@ -85,17 +85,20 @@ def _render_result(data: dict, report_path: str):
     console.print(f"\n[bold green]✓ Report saved:[/bold green] {report_path}")
     if "findings" in data:
         summary = data.get("summary", {})
-        console.print(Panel(
-            f"Target: [bold]{data.get('scope', {}).get('active_target', data.get('target'))}[/bold]\n"
-            f"Resolved IPs: {', '.join(summary.get('resolved_ips', [])) or 'None'}\n"
-            f"Passive subdomain candidates: {summary.get('subdomain_candidates', 0)}\n"
-            f"Open TCP ports: {', '.join(map(str, summary.get('open_tcp_ports', []))) or 'None in checked list'}\n"
-            f"HTTP status: {data.get('evidence', {}).get('http', {}).get('status', 'Not available')}\n"
-            f"Server header: {data.get('evidence', {}).get('http', {}).get('server_header', 'Not disclosed')}\n"
-            f"Severity counts: {summary.get('severity_counts', {})}\n"
-            f"Findings: {summary.get('findings_total', len(data.get('findings', [])))}",
-            title="Target overview", border_style="bright_cyan"
-        ))
+        target_label = data.get("scope", {}).get("active_target", data.get("target"))
+        http_info = evidence.get("http", {})
+        panel_lines = [
+            "Target: " + str(target_label),
+            "Resolved IPs: " + (", ".join(resolved_ips) or "None"),
+            "Passive subdomain candidates: " + str(subdomain_count),
+            "Open TCP ports: " + (", ".join(map(str, open_ports)) or "None in checked list"),
+            "HTTP status: " + str(http_info.get("status", "Not available")),
+            "Server header: " + str(http_info.get("server_header", "Not disclosed")),
+            "Severity counts: " + str(summary.get("severity_counts", {})),
+            "Findings: " + str(summary.get("total", summary.get("findings_total", len(data.get("findings", []))))),
+        ]
+        console.print(Panel("\\n".join(panel_lines),
+                            title="Target overview", border_style="bright_cyan"))
         recon = evidence.get("web_recon", {})
         recon_table = Table(title="HTTP reconnaissance", box=box.SIMPLE)
         recon_table.add_column("Check", style="cyan")
