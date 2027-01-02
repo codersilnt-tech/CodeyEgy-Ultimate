@@ -10,31 +10,25 @@ A local-first security assessment workspace for **Termux, Linux, and Debian**.
 
 </p>
 
-CodyEgy combines a polished terminal interface, a native Linux desktop GUI, and an optional Kivy GUI through Termux:X11 with Debian. All interfaces share the assessment engine and save reports locally.
+CodyEgy combines a polished interactive terminal interface, a native Linux desktop GUI, and an optional Kivy GUI displayed through Termux:X11 with Debian. All interfaces use the same assessment engine and save reports locally.
 
-> **Authorized use only:** assess systems you own or are explicitly authorized to test. Built-in checks are bounded and non-destructive. Public OSINT search links are leads, not verified identities.
+> **Authorized use only:** assess systems you own or are explicitly authorized to test. The built-in checks are bounded and non-destructive. They do not guarantee exhaustive coverage of the internet, deep web, or dark web; public OSINT search links are leads, not verified identities.
+
+## Project identity
+
+The visual identity is the glowing blue wolf and the **coder4silnt** signature. The terminal workspace uses a compact wolf banner and Rich-powered panels and tables; the desktop and Kivy interfaces use the same dark blue visual theme.
 
 ## Features
 
-- Safe web reconnaissance and bounded authorized surface assessment.
-- Public-source OSINT, local image intelligence, and domain/IP metadata.
-- Local JSON, standalone HTML, and branded PDF reports.
-- Assessment history comparison: `codyegy compare baseline.json current.json --output comparison.json`.
-- **Offline Android APK static analysis:** manifest permissions, exported components, application flags, package/version metadata, signing certificate fingerprints when available, and SHA-256.
-- Terminal UI for Termux/Linux/Debian, native Linux desktop GUI, and Kivy GUI through Termux:X11/Debian.
-
-## Android APK analyzer
-
-Install the optional parser only on the machine that will inspect APKs:
-
-~~~bash
-python -m pip install -e ".[android]"
-codyegy apk ./application.apk
-~~~
-
-The analyzer reads APKs locally and never uploads or executes them. It reports manifest and signing metadata, including permissions, exported activities/services/receivers/providers, debuggable/backup/cleartext settings, and certificate fingerprints when the parser exposes them.
-
-This is static triage, not a complete mobile security assessment. Compiled resource policy, DEX behavior, native code, runtime traffic, and dynamic behavior are not fully analyzed. Review findings in application context; an exported component is not automatically a vulnerability. The Android/Kivy APK build does **not** bundle Androguard, so adding this feature does not increase the installed app size or Android dependencies.
+- **Safe web reconnaissance:** technology-header hints, linked JavaScript URL inventory, public robots/sitemap/security.txt metadata, status-only checks for common exposed-file paths, and a synthetic-origin CORS preflight observation.
+- **Bounded authorized surface assessment:** DNS/IP inventory, passive Certificate Transparency subdomain candidates, 25 common TCP port checks, HTTP headers/cookies, TLS certificate/protocol review, and SSH reachability/banner review.
+- **Advanced optional toolchain:** explicitly selected Nmap, testssl.sh, WhatWeb, Nuclei with curated HTTP tags, and OWASP ZAP Baseline. Tools must already be installed.
+- **Public-source OSINT:** curated search sources for usernames, email addresses, and phone numbers; live public GitHub username check; optional Have I Been Pwned lookup with your own API key; optional phone numbering-plan metadata.
+- **Image intelligence:** local SHA-256, optional Pillow EXIF/dimensions and perceptual hash, optional local Tesseract OCR, and official manual reverse-image search entry points (Google Lens, Bing Visual Search, TinEye and Yandex). Images are not uploaded automatically.
+- **Domain/IP intelligence:** DNS resolution and public RDAP registration context, with private IP lookups kept local.
+- **Exposure checks:** optional Have I Been Pwned email breach lookup with an explicit confirmation flag and the user's own API key.
+- **Local reporting:** JSON reports plus self-contained escaped HTML export via `codyegy report-html reports/report.json`.
+- **Three interfaces:** interactive terminal UI for Termux/Linux/Debian, Linux desktop GUI, and Kivy GUI through Termux:X11/Debian.
 
 ## Quick start — Termux
 
@@ -44,10 +38,13 @@ pkg install python git -y
 git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
 cd CodeyEgy-Ultimate
 python -m pip install -e .
+python -m pip install phonenumbers
 codyegy
 ~~~
 
-## Linux terminal
+The terminal opens the interactive CodyEgy workspace. Choose an assessment or OSINT task from the numbered menu.
+
+## Linux and Debian — terminal
 
 ~~~bash
 sudo apt update
@@ -56,32 +53,127 @@ git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
 cd CodeyEgy-Ultimate
 python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip
 python -m pip install -e .
+python -m pip install phonenumbers
 codyegy
 ~~~
 
 ## Linux desktop GUI
 
 ~~~bash
+git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
+cd CodeyEgy-Ultimate
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 python -m pip install -e ".[desktop,osint]"
 python gui.py
 ~~~
 
-## Termux graphical interface
+## Termux graphical interface — Termux:X11 + Debian
 
-Termux:X11 provides the display server; the Kivy application runs inside Debian proot. See [docs/TERMUX_GUI.md](docs/TERMUX_GUI.md).
+Termux:X11 provides the display server; the Kivy application runs inside Debian proot. Install the Termux:X11 companion app and Termux packages as described in [docs/TERMUX_GUI.md](docs/TERMUX_GUI.md). Then install Debian and Kivy:
+
+~~~bash
+pkg update && pkg install x11-repo termux-x11-nightly proot-distro git -y
+termux-x11 :1 &
+proot-distro install debian
+proot-distro login --shared-tmp debian
+~~~
+
+Inside Debian:
+
+~~~bash
+apt update
+apt install -y python3 python3-kivy python3-venv git
+git clone https://github.com/codersilnt-tech/CodeyEgy-Ultimate.git
+cd CodeyEgy-Ultimate
+export DISPLAY=:1
+bash scripts/termux-x11-gui.sh
+~~~
+
+See [docs/TERMUX_GUI.md](docs/TERMUX_GUI.md) for setup and troubleshooting.
 
 ## Direct commands
 
 ~~~bash
 codyegy --help
 codyegy methodology
-codyegy apk ./application.apk
-codyegy compare reports/old.json reports/new.json --output reports/comparison.json
+codyegy username example_user
+codyegy email test@example.com
+codyegy phone +201000000000
+codyegy image ./photo.jpg --ocr
+codyegy image-search ./photo.jpg
+codyegy domain example.org
+codyegy ip 8.8.8.8
+codyegy exposure you@example.org --allow-external
+codyegy report-html reports/report.json
 codyegy scan https://your-authorized-domain.example --authorized
 ~~~
 
-The `--authorized` flag is an explicit confirmation gate, not a substitute for permission. Only assess systems and data you own or are authorized to review.
+The --authorized flag is an explicit confirmation gate, not a substitute for permission. Website assessment checks 25 common TCP ports only; it does not perform a full-range or UDP scan.
+
+## Advanced authorized assessment
+
+Each active target must be listed as an exact hostname in a scope file. Wildcards and automatic scope expansion are rejected.
+
+~~~bash
+codyegy advanced https://app.your-domain.example \
+  --scope-file scope.txt --profile standard \
+  --tools nmap,testssl,whatweb,nuclei,zap-baseline --authorized
+~~~
+
+Use --profile deep --tools nmap for the full TCP port range with conservative timing. UDP is not included. Tool outputs and a JSON orchestration report are saved locally under reports/.
+
+Read [docs/ADVANCED_AUDIT.md](docs/ADVANCED_AUDIT.md) before using optional external tools.
+
+## Live public OSINT search (keyless fallback)
+
+CodyEgy first tries any configured Tavily, Exa, or Serper API key, then attempts public no-key search through DuckDuckGo HTML and Bing RSS. It automatically tries the next provider when one is blocked, rate-limited, or returns no results. These public endpoints can also impose anti-bot challenges or temporary limits; no provider or number of free searches is guaranteed. The report records each attempted provider and clearly reports when no results were retrieved. The 100 platform URLs are search links only and are never described as completed checks. Email and phone searches require explicit confirmation before the value is sent to an external search provider.
+
+~~~bash
+export TAVILY_API_KEY='YOUR_TAVILY_KEY'
+# or, alternatively:
+export EXA_API_KEY='YOUR_EXA_KEY'
+# or:
+export SERPER_API_KEY='YOUR_SERPER_KEY'
+~~~
+
+Keys are read from environment variables and are never written into reports. Do not commit keys to GitHub. Public search results are leads only and do not establish identity or account ownership. Provider documentation: [Tavily keyless mode](https://tavilyai.mintlify.app/documentation/keyless), [Tavily pricing](https://www.tavily.com/pricing), [Exa pricing](https://exa.ai/pricing/), [Serper](https://serper.dev/).
+
+
+## Android APK build
+
+The Kivy interface can be packaged as an Android debug APK with Buildozer. The repository includes `buildozer.spec` and a GitHub Actions workflow. Open **Actions → Android APK → Run workflow** to build an unsigned debug APK, then download the `codyegy-android-debug-apk` artifact from the completed run. A tagged push beginning with `v` also triggers this build. The debug APK is for testing; a Play Store or production release requires a separately managed signing key and release configuration.
+
+## Python packages
+
+GitHub Actions builds a wheel and source distribution and publishes them as a downloadable workflow artifact. Termux and Linux can also install directly from the repository with `python -m pip install .` (Termux) or `python -m pip install -e .` (Linux development install).
+
+## Optional email exposure lookup
+
+Get an API key directly from Have I Been Pwned and keep it private:
+
+~~~bash
+export HIBP_API_KEY='YOUR_PERSONAL_API_KEY'
+codyegy email you@example.com
+~~~
+
+Without the key, the provider is reported as not_configured; no breach search is claimed.
+
+## Scope and limitations
+
+- No brute force, credential stuffing, exploit payloads, destructive tests, or data extraction.
+- No authenticated testing, full web crawler, or automatic validation of CVEs.
+- Only the supplied hostname is actively checked; discovered subdomains remain passive candidates.
+- The advanced toolchain is opt-in, uses exact allowlisted hosts, and does not auto-install external tools.
+- OSINT search links are public-source leads, not proof of identity or ownership.
+- No claim of complete internet, deep-web, or dark-web coverage.
+
+## Privacy and reports
+
+Reports are saved under reports/ and may contain target URLs or submitted queries. Treat them as sensitive local files. Reports are not uploaded automatically; do not commit them.
 
 ## Tests
 
@@ -89,4 +181,36 @@ The `--authorized` flag is an explicit confirmation gate, not a substitute for p
 python -m unittest discover -s tests -v
 ~~~
 
-The Android parser is optional and does not affect the default Termux, Linux, or Android application dependency sets.
+GitHub Actions tests supported Python versions and smoke-tests the Linux desktop GUI. Actual Termux/X11 display compatibility remains device/environment dependent.
+
+## Security and license
+
+Read [SECURITY.md](SECURITY.md) before reporting a suspected issue. Use only authorized targets and lawful public sources.
+
+MIT License — see [LICENSE](LICENSE). Third-party services remain subject to their own terms and policies.
+
+## Image and intelligence modules (5.0)
+
+The image module analyzes local files without uploading them:
+- `codyegy image ./photo.jpg` — SHA-256, image dimensions/EXIF when Pillow is installed.
+- `codyegy image ./photo.jpg --ocr` — optional local OCR (requires Pillow, pytesseract and the Tesseract system binary).
+- `codyegy image-search ./photo.jpg` — opens official provider entry-point URLs; you manually upload the image at the provider. CodyEgy does not automate provider uploads or bypass service controls.
+- Linux and Termux graphical interfaces expose image, reverse-image, domain and IP actions in the Public OSINT selector.
+
+Additional public context:
+- `codyegy domain example.org` — local DNS resolution plus RDAP registration response.
+- `codyegy ip 8.8.8.8` — IP classification and RDAP for global addresses; private/reserved addresses are not sent to RDAP.
+- `codyegy exposure you@example.org --allow-external` — optional HIBP breach lookup. Configure `HIBP_API_KEY` first. The flag is explicit consent to send the email address to HIBP.
+
+These features provide public-source leads and metadata, not identity proof, geolocation certainty, account ownership or evidence of current compromise. No face recognition, password testing, credential attacks or automatic image uploads are performed.
+
+## Offline Android APK analysis
+
+Install the optional parser on the computer that will inspect APKs:
+
+~~~bash
+python -m pip install -e ".[android]"
+codyegy apk ./application.apk
+~~~
+
+The analyzer reads APKs locally and never uploads or executes them. It reports manifest permissions, exported activities/services/receivers/providers, debuggable/backup/cleartext settings, package/version metadata, APK SHA-256, and signing certificate fingerprints when exposed by the parser. This is static triage, not a full dynamic assessment; compiled resources, DEX behavior, native code, and runtime traffic are not fully analyzed. An exported component is not automatically a vulnerability. Androguard is not included in the default Termux, Linux GUI, or Buildozer Android dependencies.
