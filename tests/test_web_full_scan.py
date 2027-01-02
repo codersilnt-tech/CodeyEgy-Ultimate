@@ -17,10 +17,14 @@ class WebFullScanTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             run_web_full_scan("https://example.test", "scope.json")
 
-    def test_runs_all_four_core_modules_and_combines_findings(self):
+    def test_runs_all_five_core_modules_and_combines_findings(self):
         folder, path = self._scope()
         try:
-            with patch("codyegy.web_full_scan.audit_web_surface",
+            with patch("codyegy.web_full_scan.validate_target", return_value=("example.test", "https://example.test/")), \
+                 patch("codyegy.web_full_scan.load_scope", return_value={"allowed_hosts": ["example.test"]}), \
+                 patch("codyegy.web_full_scan.resolve_public_addresses", return_value=["93.184.216.34"]), \
+                 patch("codyegy.web_full_scan.assess_website", return_value={"findings": [{"title": "ports"}]}), \
+                 patch("codyegy.web_full_scan.audit_web_surface",
                        return_value={"findings": [{"title": "cors"}]}), \
                  patch("codyegy.web_full_scan.audit_web_target",
                        return_value={"findings": [{"title": "headers"}]}), \
@@ -29,17 +33,21 @@ class WebFullScanTests(unittest.TestCase):
                  patch("codyegy.web_full_scan.inventory_openapi",
                        return_value={"findings": [{"title": "api"}]}):
                 result = run_web_full_scan("https://example.test", str(path), authorized=True)
-            self.assertEqual(result["execution"]["modules_attempted"], 4)
-            self.assertEqual(result["execution"]["modules_completed"], 4)
-            self.assertEqual(len(result["findings"]), 4)
-            self.assertEqual(result["summary"]["total"], 4)
+            self.assertEqual(result["execution"]["modules_attempted"], 5)
+            self.assertEqual(result["execution"]["modules_completed"], 5)
+            self.assertEqual(len(result["findings"]), 5)
+            self.assertEqual(result["summary"]["total"], 5)
         finally:
             folder.cleanup()
 
     def test_keeps_partial_results_when_one_module_fails(self):
         folder, path = self._scope()
         try:
-            with patch("codyegy.web_full_scan.audit_web_surface",
+            with patch("codyegy.web_full_scan.validate_target", return_value=("example.test", "https://example.test/")), \
+                 patch("codyegy.web_full_scan.load_scope", return_value={"allowed_hosts": ["example.test"]}), \
+                 patch("codyegy.web_full_scan.resolve_public_addresses", return_value=["93.184.216.34"]), \
+                 patch("codyegy.web_full_scan.assess_website", return_value={"findings": []}), \
+                 patch("codyegy.web_full_scan.audit_web_surface",
                        return_value={"findings": []}), \
                  patch("codyegy.web_full_scan.audit_web_target",
                        side_effect=RuntimeError("synthetic failure")), \
@@ -48,7 +56,7 @@ class WebFullScanTests(unittest.TestCase):
                  patch("codyegy.web_full_scan.inventory_openapi",
                        return_value={"findings": []}):
                 result = run_web_full_scan("https://example.test", str(path), authorized=True)
-            self.assertEqual(result["execution"]["modules_completed"], 3)
+            self.assertEqual(result["execution"]["modules_completed"], 4)
             self.assertEqual(len(result["execution"]["modules_failed"]), 1)
             self.assertEqual(result["modules"]["web_configuration"]["status"], "failed")
         finally:
