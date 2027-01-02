@@ -1,0 +1,58 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch, MagicMock
+
+from codyegy.web_scope import load_scope, validate_target
+from codyegy.web_findings import make_finding, summarize
+from codyegy.web_assessment import audit_web_target
+
+class WebScopeV2Tests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.scope = Path(self.temp.name) / "scope.json"
+        self.scope.write_text(json.dumps({"project":"Fixture","allowed_hosts":["example.test"]}), encoding="utf-8")
+    def tearDown(self):
+        self.temp.cleanup()
+    def test_exact_scope_required(self):
+        scope = load_scope(self.scope)
+        with self.assertRaises(PermissionError):
+            validate_target("https://outside.test", scope)
+    def test_nonstandard_port_rejected(self):
+        scope = load_scope(self.scope)
+        with self.assertRaises(PermissionError):
+            validate_target("https://example.test:8443", scope)
+    def test_wildcards_rejected(self):
+        self.scope.write_text('{"allowed_hosts":["*.example.test"]}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            load_scope(self.scope)
+    def test_finding_has_stable_id_and_status(self):
+        item = make_finding(title="Missing CSP", severity="medium", category="headers",
+            asset="example.test", description="Absent", recommendation="Set CSP",
+            status="potential")
+        again = make_finding(title="Missing CSP", severity="medium", category="headers",
+            asset="example.test", description="Absent", recommendation="Set CSP",
+            status="potential")
+        self.assertEqual(item["id"], again["id"])
+        self.assertEqual(summarize([item])["potential"], 1)
+    @patch("codyegy.web_assessment.resolve_public_addresses", return_value=["93.184.216.34"])
+    @patch("codyegy.web_assessment.urllib.request.build_opener")
+    def test_audit_records_missing_headers_without_claiming_confirmed_vulnerability(self, opener, _dns):
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.geturl.return_value = "https://example.test/"
+        response.headers = {"Content-Type":"text/html"}
+        response.read.return_value = b"<html>fixture</html>"
+        opener.return_value.open.return_value.__enter__.return_value = response
+        with patch("codyegy.web_assessment.urllib.request.Request"):
+            result = audit_web_target("https://example.test", str(self.scope), authorized=True)
+        self.assertGreater(result["summary"]["total"], 0)
+        self.assertTrue(all(item["status"] == "potential" for item in result["findings"]))
+    def test_authorization_confirmation_required(self):
+        with self.assertRaises(PermissionError):
+            audit_web_target("https://example.test", str(self.scope))
+
+if __name__ == "__main__":
+    unittest.main()

@@ -80,6 +80,15 @@ def main():
     html_report = sub.add_parser("report-html", help="Export a saved JSON report as standalone HTML")
     html_report.add_argument("json_path")
     html_report.add_argument("--output")
+    web_audit = sub.add_parser("web-audit", help="Run an exact-scope low-impact web configuration assessment")
+    web_audit.add_argument("url")
+    web_audit.add_argument("--scope-file", required=True)
+    web_audit.add_argument("--authorized", action="store_true")
+    pdf_report = sub.add_parser("report-pdf", help="Export a saved assessment JSON as branded PDF")
+    pdf_report.add_argument("json_path")
+    pdf_report.add_argument("--output", required=True)
+    pdf_report.add_argument("--client", default="")
+    pdf_report.add_argument("--company", default="CodyEgy")
     args = parser.parse_args()
     if not args.command:
         from .terminal_ui import interactive_menu
@@ -96,6 +105,19 @@ Exposure: codyegy exposure ADDRESS --allow-external (requires HIBP_API_KEY)
 Only assess systems and data you own or are authorized to review.
 No face recognition, password testing, credential attacks, exploitation or data extraction.
 """)
+        return
+    if args.command == "web-audit":
+        from .web_assessment import audit_web_target
+        if not args.authorized:
+            parser.error("Web audit requires --authorized confirmation.")
+        data = audit_web_target(args.url, args.scope_file, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
+        return
+    if args.command == "report-pdf":
+        from .report_pdf import export_pdf_report
+        print("[+] PDF report:", export_pdf_report(args.json_path, args.output,
+              client_name=args.client, company_name=args.company))
         return
     if args.command == "advanced":
         from .advanced import run_advanced_audit
