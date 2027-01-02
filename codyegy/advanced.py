@@ -116,7 +116,25 @@ def discover_api_descriptions(raw_url: str, timeout: int = 8, max_bytes: int = 1
                         if not schemes:
                             schemes = spec.get("securityDefinitions", {})
                         item["security_scheme_names"] = sorted(schemes) if isinstance(schemes, dict) else []
-                        item["global_security_declared"] = bool(spec.get("security"))
+                        global_security = bool(spec.get("security"))
+                        item["global_security_declared"] = global_security
+                        operations = []
+                        for route, methods in (paths.items() if isinstance(paths, dict) else []):
+                            if not isinstance(methods, dict):
+                                continue
+                            for method, operation in methods.items():
+                                method_name = str(method).lower()
+                                if method_name not in {"get", "post", "put", "patch", "delete", "head", "options", "trace"} or not isinstance(operation, dict):
+                                    continue
+                                secured = bool(operation.get("security")) or global_security
+                                operations.append({"method": method_name.upper(),
+                                                   "path": str(route)[:512],
+                                                   "security_declared": secured,
+                                                   "operation_id": str(operation.get("operationId", ""))[:160]})
+                        item["operation_count"] = len(operations)
+                        item["operations_without_declared_security"] = sum(
+                            1 for operation in operations if not operation["security_declared"])
+                        item["operation_inventory"] = operations[:250]
                 except (UnicodeDecodeError, json.JSONDecodeError):
                     item["document_type"] = "non_json"
                 findings.append(item)
