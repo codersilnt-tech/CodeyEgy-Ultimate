@@ -1,7 +1,7 @@
 from __future__ import annotations
 import argparse
 import json
-from .core import assess_website, osint_lookup, save_report
+from .core import osint_lookup, save_report
 from .intelligence import (image_intelligence, image_search_sources, domain_intelligence,
                           ip_intelligence, email_exposure, export_html_report)
 from .history import compare_report_files
@@ -257,7 +257,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
         from .gui_engine import run_authorized_web_assessment
         data = run_authorized_web_assessment(args.url, "reports", authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     elif args.command == "image":
         data = image_intelligence(args.path, run_ocr=args.ocr)
