@@ -4,7 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .core import assess_website, osint_lookup, save_report
+from .core import osint_lookup, save_report
+from .gui_engine import run_authorized_web_assessment
 
 try:
     from rich import box
@@ -241,7 +242,7 @@ def interactive_menu():
                     print("Authorization confirmation is required; no request was sent.")
                     input("Press Enter to continue...")
                     continue
-                data = assess_website(target, authorized=True)
+                data = run_authorized_web_assessment(target, "reports", authorized=True)
             elif choice in ("2", "3", "4"):
                 kind = {"2":"username", "3":"email", "4":"phone"}[choice]
                 value = Prompt.ask(f"{kind.title()} to search") if RICH else input(f"{kind.title()} to search: ").strip()
