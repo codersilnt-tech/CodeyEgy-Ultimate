@@ -6,7 +6,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from .web_scope import load_scope, validate_target, resolve_public_addresses
 from .web_findings import make_finding, summarize
@@ -43,6 +43,28 @@ def audit_web_surface(url: str, scope_file: str, *, authorized: bool = False,
     observations: list[dict] = []
     findings: list[dict] = []
 
+    def record_redirect(path: str, status: int, headers: dict[str, str]) -> None:
+        location = headers.get("location")
+        if not location or status not in {301, 302, 303, 307, 308}:
+            return
+        destination = urlsplit(urljoin(origin + "/", location))
+        observations.append({
+            "kind": "redirect", "path": path, "status": status,
+            "location": location[:500], "destination_scheme": destination.scheme,
+            "destination_host": (destination.hostname or "").lower().rstrip("."),
+        })
+        if parsed.scheme == "https" and destination.scheme.lower() == "http":
+            findings.append(make_finding(
+                title="HTTPS endpoint redirects to HTTP",
+                severity="MEDIUM", category="transport_security",
+                asset=origin + path,
+                description="An HTTPS request returned a redirect whose Location uses unencrypted HTTP. The redirect was recorded but not followed.",
+                recommendation="Keep redirects on HTTPS, configure the canonical HTTPS base URL, and verify proxy/load-balancer forwarded-protocol handling.",
+                evidence={"path": path, "status": status,
+                          "location": location[:500],
+                          "destination_host": (destination.hostname or "").lower().rstrip(".")},
+                status="potential", confidence="medium"))
+
     def send(path: str, method: str, headers: dict[str, str] | None = None) -> tuple[int, dict[str, str]]:
         endpoint = origin + path
         request = urllib.request.Request(
@@ -67,6 +89,7 @@ def audit_web_surface(url: str, scope_file: str, *, authorized: bool = False,
             status, headers = send(path, "GET")
             observations.append({"kind": "discovery_file", "path": path,
                                  "status": status, "headers": headers})
+            record_redirect(path, status, headers)
         except Exception as exc:
             observations.append({"kind": "discovery_file", "path": path,
                                  "status": "error", "error_type": type(exc).__name__})
@@ -85,6 +108,7 @@ def audit_web_surface(url: str, scope_file: str, *, authorized: bool = False,
         observations.append({"kind": "cors_preflight", "status": status,
                              "allow_origin": allow_origin or None,
                              "allow_credentials": allow_credentials == "true"})
+        record_redirect("/", status, headers)
         if allow_origin == "*" and allow_credentials == "true":
             findings.append(make_finding(
                 title="CORS wildcard origin combined with credentials",
@@ -119,6 +143,7 @@ def audit_web_surface(url: str, scope_file: str, *, authorized: bool = False,
             status, headers = send(path, "HEAD")
             observations.append({"kind": "sensitive_path", "path": path,
                                  "status": status, "headers": headers})
+            record_redirect(path, status, headers)
             if status in {200, 206} and path in {
                 "/.env", "/.git/config", "/backup.zip", "/backup.tar.gz",
                 "/db.sql", "/dump.sql", "/wp-config.php",
