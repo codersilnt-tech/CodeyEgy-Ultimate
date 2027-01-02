@@ -45,12 +45,14 @@ class WebReviewTests(unittest.TestCase):
     def test_api_without_declared_security_is_review_not_confirmed(self):
         crawl = {"target": "https://example.test/", "scope": {"active_host": "example.test"}, "forms": []}
         api = {"origin": "https://example.test", "descriptions": [
-            {"api_path_count": 3, "security_scheme_names": []}
+            {"api_path_count": 3, "security_scheme_names": [], "operation_count": 4,
+             "operations_without_declared_security": 2}
         ]}
         result = review_web_inventory(crawl, api)
         finding = next(item for item in result["findings"] if item["category"] == "api_authentication_review")
         self.assertEqual(finding["severity"], "MEDIUM")
         self.assertEqual(finding["status"], "needs_review")
+        self.assertEqual(result["coverage"]["api"]["operations_without_declared_security"], 2)
 
 
 if __name__ == "__main__":
