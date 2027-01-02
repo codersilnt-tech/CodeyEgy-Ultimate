@@ -49,6 +49,11 @@ def _deduplicate_findings(modules: dict[str, Any]) -> tuple[list[dict[str, Any]]
                 continue
             raw_count += 1
             item = dict(source)
+            if not item.get("asset"):
+                module_target = module.get("target")
+                if not module_target and isinstance(module.get("scope"), dict):
+                    module_target = module["scope"].get("active_target")
+                item["asset"] = module_target or "site"
             item["source_modules"] = [module_name]
             key = _finding_key(item)
             current = merged.get(key)
