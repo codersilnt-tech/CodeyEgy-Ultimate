@@ -97,7 +97,7 @@ def _render_result(data: dict, report_path: str):
             "Severity counts: " + str(summary.get("severity_counts", {})),
             "Findings: " + str(summary.get("total", summary.get("findings_total", len(data.get("findings", []))))),
         ]
-        console.print(Panel("\\n".join(panel_lines),
+        console.print(Panel("\n".join(panel_lines),
                             title="Target overview", border_style="bright_cyan"))
         recon = evidence.get("web_recon", {})
         recon_table = Table(title="HTTP reconnaissance", box=box.SIMPLE)
