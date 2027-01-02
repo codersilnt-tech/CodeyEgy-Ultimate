@@ -355,7 +355,7 @@ Run the core exact-host web checks from one command:
 codyegy web-full https://staging.example.test --scope-file scope.json --authorized
 ```
 
-The orchestrator runs HTTP/TLS and security-header checks, a bounded same-host GET crawl that inventories pages/forms/scripts, conventional OpenAPI/Swagger discovery, CORS preflight checks, discovery-file status checks, and sensitive-path HEAD checks. It combines findings and preserves partial results if one module fails. It does not submit forms, download suspected sensitive files, or invoke discovered API operations.
+The orchestrator runs DNS and passive Certificate Transparency inventory, bounded common TCP-port checks, HTTP/TLS and security-header checks, a same-host GET crawl that inventories pages/forms/scripts, conventional OpenAPI/Swagger discovery, CORS preflight checks, discovery-file status checks, and sensitive-path HEAD checks. It combines findings and preserves partial results if one module fails. It does not submit forms, download suspected sensitive files, or invoke discovered API operations.
 
 ### Egyptian vehicle plate format
 
