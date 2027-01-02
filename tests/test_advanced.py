@@ -56,7 +56,7 @@ class AdvancedAuditTests(unittest.TestCase):
     def test_non_public_destination_is_blocked_before_tool_execution(self, _dns, run):
         with tempfile.TemporaryDirectory() as folder:
             scope = Path(folder) / "scope.txt"
-            scope.write_text("example.org\\n", encoding="utf-8")
+            scope.write_text("example.org\n", encoding="utf-8")
             with self.assertRaises(PermissionError):
                 run_advanced_audit("https://example.org", scope, ["whatweb"],
                                    authorized=True, output_dir=Path(folder) / "reports")
