@@ -80,17 +80,18 @@ def _safe_url(base: str, candidate: str, host: str) -> str | None:
 def _extract_api_paths(script: str, base_url: str, host: str) -> set[str]:
     """Extract likely API route references from JavaScript without executing it."""
     candidates = set()
-    call_pattern = re.compile(
-        r"""(?:fetch|axios\\.(?:get|post|put|patch|delete)|\\.open)\\s*\\(\\s*['"`]([^'"`]{1,2048})""",
-        re.IGNORECASE,
+    call_patterns = (
+        re.compile(r"""(?:fetch|axios\\.(?:get|post|put|patch|delete))\\s*\\(\\s*(['"])([^'"]{1,2048})\\1""", re.IGNORECASE),
+        re.compile(r"""\\.open\\s*\\(\\s*['"][A-Z]+['"]\\s*,\\s*(['"])([^'"]{1,2048})\\1""", re.IGNORECASE),
     )
-    route_pattern = re.compile(r"""['"`]((?:/api/|/graphql(?:/|$)|/v[0-9]+/)[^'"`\\s]{0,1024})['"`]""", re.IGNORECASE)
-    for match in call_pattern.findall(script):
-        resolved = _safe_url(base_url, match, host)
-        if resolved:
-            candidates.add(resolved)
-    for match in route_pattern.findall(script):
-        resolved = _safe_url(base_url, match, host)
+    route_pattern = re.compile(r"""(['"])((?:/api/|/graphql(?:/|$)|/v[0-9]+/)[^'"]{0,1024})\\1""", re.IGNORECASE)
+    for pattern in call_patterns:
+        for match in pattern.finditer(script):
+            resolved = _safe_url(base_url, match.group(2), host)
+            if resolved:
+                candidates.add(resolved)
+    for match in route_pattern.finditer(script):
+        resolved = _safe_url(base_url, match.group(2), host)
         if resolved:
             candidates.add(resolved)
     return candidates
