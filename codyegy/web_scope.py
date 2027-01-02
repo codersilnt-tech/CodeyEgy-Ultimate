@@ -19,7 +19,7 @@ def normalize_host(value: str) -> str:
         except UnicodeError as exc:
             raise ValueError("Invalid hostname.") from exc
         if len(hostname) > 253 or not re.fullmatch(
-                r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*",
+                r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*",
                 hostname):
             raise ValueError("Invalid hostname syntax.")
         return hostname
