@@ -247,6 +247,7 @@ def crawl_web_target(url: str, scope_file: str, *, authorized: bool = False,
                   "max_pages": max_pages, "max_depth": max_depth,
                   "request_delay_seconds": delay},
         "pages": pages, "forms": forms, "script_references": sorted(scripts),
+        "api_endpoints": sorted(api_endpoints)[:500],
         "findings": findings, "summary": summarize(findings),
         "limitations": [
             "GET requests only; forms are inventoried but never submitted.",

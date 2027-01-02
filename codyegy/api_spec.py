@@ -14,8 +14,13 @@ import urllib.request
 from urllib.parse import urljoin, urlsplit
 from .web_scope import load_scope, validate_target, resolve_public_addresses
 
-SPEC_PATHS = ("/openapi.json", "/swagger.json", "/api/openapi.json",
-              "/api/swagger.json", "/api-docs", "/v1/openapi.json")
+SPEC_PATHS = (
+    "/openapi.json", "/swagger.json", "/api/openapi.json", "/api/swagger.json",
+    "/api-docs", "/api-docs.json", "/v1/openapi.json", "/api/v1/openapi.json",
+    "/.well-known/openapi.json", "/docs/openapi.json",
+    "/swagger/v1/swagger.json", "/swagger/v2/swagger.json",
+    "/v2/api-docs", "/v3/api-docs",
+)
 METHODS = {"get", "post", "put", "patch", "delete", "options", "head", "trace"}
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -57,7 +62,16 @@ def inventory_openapi(url: str, scope_file: str, *, authorized: bool = False,
         try:
             response = opener.open(request, timeout=timeout)
         except urllib.error.HTTPError as exc:
-            checked.append({"url": candidate, "status": exc.code, "found": False})
+            record = {"url": candidate, "status": exc.code, "found": False}
+            location = exc.headers.get("Location") if exc.headers else None
+            if location:
+                destination = urlsplit(urljoin(candidate, location))
+                record.update({
+                    "redirect_location": location[:500],
+                    "redirect_target_scheme": destination.scheme,
+                    "redirect_target_host": (destination.hostname or "").lower().rstrip("."),
+                })
+            checked.append(record)
             continue
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             checked.append({"url": candidate, "error": type(exc).__name__, "found": False})

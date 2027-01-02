@@ -21,7 +21,8 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 
-from codyegy.core import assess_website, osint_lookup, save_report
+from codyegy.core import osint_lookup, save_report
+from codyegy.gui_engine import run_authorized_web_assessment
 from codyegy.intelligence import image_intelligence, image_search_sources, domain_intelligence, ip_intelligence
 
 class CodyEgyApp(App):
@@ -126,7 +127,7 @@ class CodyEgyApp(App):
     def _worker(self, website, apk_mode, value, kind):
         try:
             if website:
-                data = assess_website(value, authorized=True)
+                data = run_authorized_web_assessment(value, self.report_dir, authorized=True)
             elif apk_mode:
                 from codyegy.apk_analyzer import analyze_apk
                 data = analyze_apk(value)
@@ -144,10 +145,19 @@ class CodyEgyApp(App):
             lines = [f"Report saved: {report_path}", ""]
             if "findings" in data:
                 lines.append(f"Target: {data.get('target', value)}")
+                execution = data.get("execution", {})
+                summary = data.get("summary", {})
+                quality = data.get("finding_quality", {})
+                lines.append(f"Modules completed: {execution.get('modules_completed', 0)}/{execution.get('modules_attempted', 0)}")
+                lines.append(f"Modules failed: {len(execution.get('modules_failed', []))}")
+                lines.append(f"Severity counts: {summary.get('severity_counts', {})}")
+                lines.append(f"Duplicates collapsed: {quality.get('duplicates_collapsed', 0)}")
                 lines.append("FINDINGS")
                 for item in data.get("findings", []):
-                    lines.append(f"[{item['severity']}] {item['title']}")
+                    lines.append(f"[{item['severity']}] [{item.get('status', 'unclassified')}] {item['title']}")
                     lines.append(item["description"])
+                    if item.get("source_modules"):
+                        lines.append("Sources: " + ", ".join(item["source_modules"]))
                     lines.append("Recommendation: " + item["recommendation"])
             else:
                 lines.append("Public-source intelligence")

@@ -37,6 +37,37 @@ class WebReviewTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["severity"], "HIGH")
         self.assertEqual(result["findings"][0]["status"], "confirmed")
 
+    def test_flags_hidden_financial_fields_personal_data_and_duplicate_parameters(self):
+        crawl = {
+            "target": "https://example.test/transfer",
+            "scope": {"active_host": "example.test"},
+            "forms": [{
+                "page": "https://example.test/transfer",
+                "method": "post",
+                "has_password_field": False,
+                "has_csrf_named_field": True,
+                "inputs": [
+                    {"name": "MoneyTransferForm[commission]", "type": "hidden"},
+                    {"name": "MoneyTransferForm[commission]", "type": "hidden"},
+                    {"name": "MoneyTransferForm[send_amount]", "type": "hidden"},
+                    {"name": "PersonalDataForm[passport]", "type": "text"},
+                    {"name": "PersonalDataForm[email]", "type": "text"},
+                ],
+            }],
+        }
+        result = review_web_inventory(crawl)
+        categories = {item["category"] for item in result["findings"]}
+        self.assertIn("business_logic_review", categories)
+        self.assertIn("personal_data_review", categories)
+        self.assertIn("form_parameter_review", categories)
+        self.assertEqual(result["coverage"]["business_logic_forms"], 1)
+        self.assertEqual(result["coverage"]["personal_data_forms"], 1)
+        self.assertEqual(result["coverage"]["duplicate_parameter_forms"], 1)
+        finding = next(item for item in result["findings"]
+                       if item["category"] == "business_logic_review")
+        self.assertEqual(finding["severity"], "MEDIUM")
+        self.assertEqual(finding["status"], "needs_review")
+
     def test_rejects_mismatched_api_host(self):
         crawl = {"target": "https://example.test/", "scope": {"active_host": "example.test"}, "forms": []}
         with self.assertRaisesRegex(ValueError, "same hostname"):

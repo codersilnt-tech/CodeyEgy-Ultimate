@@ -34,6 +34,9 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
     login_forms = []
     upload_forms = []
     post_forms = []
+    business_logic_forms = []
+    personal_data_forms = []
+    duplicate_parameter_forms = []
     for form in forms:
         if not isinstance(form, dict):
             continue
@@ -55,6 +58,53 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
                     recommendation="Using client-owned test accounts, verify MFA and throttling, rotate session identifiers after login and privilege changes, invalidate sessions on logout, and test expiry.",
                     evidence={"page": page, "method": form.get("method", "unknown")},
                     status="needs_review", confidence="low"))
+        raw_inputs = form.get("inputs", [])
+        inputs = [item for item in raw_inputs if isinstance(item, dict)] if isinstance(raw_inputs, list) else []
+        hidden_inputs = [item for item in inputs if str(item.get("type", "")).lower() == "hidden"]
+        business_tokens = ("commission", "fee", "course", "rate", "price", "total",
+                           "amount", "balance", "discount", "tax", "transfer",
+                           "result", "credit", "wallet", "quantity")
+        business_fields = sorted({
+            str(item.get("name", ""))[:100] for item in hidden_inputs
+            if any(token in str(item.get("name", "")).lower() for token in business_tokens)
+        } - {""})
+        if business_fields:
+            business_logic_forms.append(page)
+            findings.append(make_finding(
+                title="Client-side hidden financial or business-rule fields discovered",
+                severity="MEDIUM", category="business_logic_review", asset=page,
+                description="The form contains hidden fields whose names suggest prices, fees, exchange rates, totals, balances, or transaction amounts. Hidden inputs are controlled by the client and their presence does not prove tampering is possible.",
+                recommendation="In a dedicated test environment, verify the server independently recalculates authoritative prices, commissions, exchange rates, totals, balances, and transaction state; never trust hidden-field values from the browser.",
+                evidence={"page": page, "method": form.get("method", "unknown"),
+                          "hidden_business_fields": business_fields[:40]},
+                status="needs_review", confidence="medium"))
+        personal_tokens = ("passport", "birthday", "birth_date", "full_name", "national_id",
+                           "identity", "email", "phone", "address", "date_of_birth")
+        personal_fields = sorted({
+            str(item.get("name", ""))[:100] for item in inputs
+            if any(token in str(item.get("name", "")).lower() for token in personal_tokens)
+        } - {""})
+        if personal_fields:
+            personal_data_forms.append(page)
+            findings.append(make_finding(
+                title="Personal-data collection form discovered",
+                severity="INFO", category="personal_data_review", asset=page,
+                description="The form requests fields that appear to contain personal or identity data. This is an inventory observation, not evidence of exposure.",
+                recommendation="Review data minimization, transport security, server-side validation, access controls, retention, logging redaction, and privacy notice coverage for these fields.",
+                evidence={"page": page, "fields": personal_fields[:40]},
+                status="needs_review", confidence="medium"))
+        names = [str(item.get("name", "")).strip() for item in inputs]
+        duplicates = sorted({name for name in names if name and names.count(name) > 1})
+        if duplicates:
+            duplicate_parameter_forms.append(page)
+            findings.append(make_finding(
+                title="Repeated form parameter names require server-side parsing review",
+                severity="INFO", category="form_parameter_review", asset=page,
+                description="The same named parameter appears more than once in the form. This may be intentional, but frameworks can interpret repeated values differently.",
+                recommendation="Confirm the server's handling of duplicate parameters and ensure security-sensitive values cannot be overridden by parameter ordering or ambiguous parsing.",
+                evidence={"page": page, "duplicate_names": duplicates[:40]},
+                status="needs_review", confidence="low"))
+
         if form.get("method") == "post":
             post_forms.append(page)
             if not form.get("has_csrf_named_field"):
@@ -132,6 +182,9 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
         "target": crawl.get("target", host), "scope": crawl["scope"],
         "coverage": {"forms_reviewed": len(forms), "authentication_forms": len(set(login_forms)),
                      "post_forms": len(set(post_forms)), "upload_forms": len(set(upload_forms)),
+                     "business_logic_forms": len(set(business_logic_forms)),
+                     "personal_data_forms": len(set(personal_data_forms)),
+                     "duplicate_parameter_forms": len(set(duplicate_parameter_forms)),
                      "api": api_summary},
         "findings": findings, "summary": summarize(findings), "test_plan": plan,
         "limitations": [
@@ -139,6 +192,7 @@ def review_web_inventory(crawl: dict[str, Any], api_inventory: dict[str, Any] | 
             "Session rotation, logout invalidation, role authorization, and cross-account access remain untested until approved test sessions and synthetic objects are supplied.",
             "No SQL, template, command, or executable XSS payload is sent; inert reflection checks are a separate bounded test stage.",
             "File upload handlers are inventoried only; no file is uploaded.",
+            "Hidden financial fields and personal-data fields are heuristic inventory signals; they are not confirmed vulnerabilities.",
             "API documentation security declarations may be incomplete or intentionally external to the document; validate server behavior.",
         ],
     }

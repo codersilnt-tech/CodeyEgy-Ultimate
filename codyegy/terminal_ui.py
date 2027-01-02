@@ -4,7 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .core import assess_website, osint_lookup, save_report
+from .core import osint_lookup, save_report
+from .gui_engine import run_authorized_web_assessment
 
 try:
     from rich import box
@@ -46,23 +47,29 @@ def header():
     console.print("[dim]Termux + Linux | Shared assessment engine | Local-first reports[/dim]\n")
 
 def _render_result(data: dict, report_path: str):
+    network = data.get("modules", {}).get("network_surface", {})
+    evidence = data.get("evidence") or network.get("evidence", {})
+    summary = data.get("summary", {})
+    network_summary = network.get("summary", {})
+    resolved_ips = summary.get("resolved_ips") or (network_summary["resolved_ips"] if "resolved_ips" in network_summary else [])
+    subdomain_count = summary["subdomain_candidates"] if "subdomain_candidates" in summary else (network_summary["subdomain_candidates"] if "subdomain_candidates" in network_summary else 0)
+    open_ports = summary.get("open_tcp_ports") or (network_summary["open_tcp_ports"] if "open_tcp_ports" in network_summary else [])
     if not RICH:
         if "findings" in data:
-            summary = data.get("summary", {})
             print("\n=== AUTHORIZED SURFACE ASSESSMENT ===")
             print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
-            print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
-            print("Subdomain candidates:", summary.get("subdomain_candidates", 0))
-            print("Candidate names:", ", ".join(data.get("evidence", {}).get("subdomains", [])[:30]) or "None")
-            print("HTTP status:", data.get("evidence", {}).get("http", {}).get("status", "Not available"))
-            print("Open TCP ports:", ", ".join(map(str, summary.get("open_tcp_ports", []))) or "None in checked list")
-            recon = data.get("evidence", {}).get("web_recon", {})
+            print("Resolved IPs:", ", ".join(resolved_ips) or "None")
+            print("Subdomain candidates:", subdomain_count)
+            print("Candidate names:", ", ".join(evidence.get("subdomains", [])[:30]) or "None")
+            print("HTTP status:", evidence.get("http", {}).get("status", "Not available"))
+            print("Open TCP ports:", ", ".join(map(str, open_ports)) or "None in checked list")
+            recon = evidence.get("web_recon", {})
             print("Technology hints:", json.dumps(recon.get("technology_hints", {}), ensure_ascii=False))
             print("JavaScript references:", len(recon.get("javascript_references", [])))
             print("Sensitive path status checks:", len(recon.get("sensitive_path_status", [])))
             print("CORS allow-origin:", recon.get("cors", {}).get("allow_origin", "Not observed"))
             print("\nPORT / SERVICE INVENTORY")
-            for item in data.get("evidence", {}).get("port_scan", []):
+            for item in evidence.get("port_scan", []):
                 if item.get("state") == "open":
                     print(f"  {item['port']:>5}/tcp  OPEN  {item['service']}  {item.get('banner') or ''}")
             print("\nFINDINGS (highest severity first)")
@@ -78,18 +85,21 @@ def _render_result(data: dict, report_path: str):
     console.print(f"\n[bold green]✓ Report saved:[/bold green] {report_path}")
     if "findings" in data:
         summary = data.get("summary", {})
-        console.print(Panel(
-            f"Target: [bold]{data.get('scope', {}).get('active_target', data.get('target'))}[/bold]\n"
-            f"Resolved IPs: {', '.join(summary.get('resolved_ips', [])) or 'None'}\n"
-            f"Passive subdomain candidates: {summary.get('subdomain_candidates', 0)}\n"
-            f"Open TCP ports: {', '.join(map(str, summary.get('open_tcp_ports', []))) or 'None in checked list'}\n"
-            f"HTTP status: {data.get('evidence', {}).get('http', {}).get('status', 'Not available')}\\n"
-            f"Server header: {data.get('evidence', {}).get('http', {}).get('server_header', 'Not disclosed')}\\n"
-            f"Severity counts: {summary.get('severity_counts', {})}\\n"
-            f"Findings: {summary.get('findings_total', len(data.get('findings', [])))}",
-            title="Target overview", border_style="bright_cyan"
-        ))
-        recon = data.get("evidence", {}).get("web_recon", {})
+        target_label = data.get("scope", {}).get("active_target", data.get("target"))
+        http_info = evidence.get("http", {})
+        panel_lines = [
+            "Target: " + str(target_label),
+            "Resolved IPs: " + (", ".join(resolved_ips) or "None"),
+            "Passive subdomain candidates: " + str(subdomain_count),
+            "Open TCP ports: " + (", ".join(map(str, open_ports)) or "None in checked list"),
+            "HTTP status: " + str(http_info.get("status", "Not available")),
+            "Server header: " + str(http_info.get("server_header", "Not disclosed")),
+            "Severity counts: " + str(summary.get("severity_counts", {})),
+            "Findings: " + str(summary.get("total", summary.get("findings_total", len(data.get("findings", []))))),
+        ]
+        console.print(Panel("\n".join(panel_lines),
+                            title="Target overview", border_style="bright_cyan"))
+        recon = evidence.get("web_recon", {})
         recon_table = Table(title="HTTP reconnaissance", box=box.SIMPLE)
         recon_table.add_column("Check", style="cyan")
         recon_table.add_column("Observation", overflow="fold")
@@ -103,7 +113,7 @@ def _render_result(data: dict, report_path: str):
         ports_table.add_column("Service")
         ports_table.add_column("State", style="green")
         ports_table.add_column("SSH banner / Evidence", overflow="fold")
-        for item in data.get("evidence", {}).get("port_scan", []):
+        for item in evidence.get("port_scan", []):
             if item.get("state") == "open":
                 ports_table.add_row(str(item["port"]), item["service"], "OPEN", item.get("banner") or "")
         if ports_table.row_count:
@@ -111,11 +121,11 @@ def _render_result(data: dict, report_path: str):
         dns_table = Table(title="DNS / IP inventory", box=box.SIMPLE)
         dns_table.add_column("Hostname", style="cyan")
         dns_table.add_column("IP address")
-        for address in data.get("evidence", {}).get("dns", {}).get("addresses", []):
+        for address in evidence.get("dns", {}).get("addresses", []):
             dns_table.add_row(data.get("scope", {}).get("active_target", ""), address)
         if dns_table.row_count:
             console.print(dns_table)
-        subdomains = data.get("evidence", {}).get("subdomains", [])
+        subdomains = evidence.get("subdomains", [])
         if subdomains:
             console.print(Panel("\n".join(subdomains[:80]), title="Passive subdomain candidates (CT logs)", border_style="dim"))
         tls_table = Table(title="TLS review", box=box.SIMPLE)
@@ -123,11 +133,11 @@ def _render_result(data: dict, report_path: str):
         tls_table.add_column("Protocol")
         tls_table.add_column("Cipher")
         tls_table.add_column("Days to expiry", justify="right")
-        for port, tls in data.get("evidence", {}).get("tls", {}).items():
+        for port, tls in evidence.get("tls", {}).items():
             tls_table.add_row(port, str(tls.get("protocol", "unverified")), str(tls.get("cipher", "-")), str(tls.get("days_remaining", "-")))
         if tls_table.row_count:
             console.print(tls_table)
-        ssh = data.get("evidence", {}).get("ssh", {})
+        ssh = evidence.get("ssh", {})
         if ssh:
             console.print(Panel(f"SSH reachable: {ssh.get('reachable')}\nBanner: {ssh.get('banner') or 'Not disclosed'}", title="SSH review", border_style="dim"))
         table = Table(title="Ranked security findings", box=box.ROUNDED, expand=True)
@@ -241,7 +251,7 @@ def interactive_menu():
                     print("Authorization confirmation is required; no request was sent.")
                     input("Press Enter to continue...")
                     continue
-                data = assess_website(target, authorized=True)
+                data = run_authorized_web_assessment(target, "reports", authorized=True)
             elif choice in ("2", "3", "4"):
                 kind = {"2":"username", "3":"email", "4":"phone"}[choice]
                 value = Prompt.ask(f"{kind.title()} to search") if RICH else input(f"{kind.title()} to search: ").strip()

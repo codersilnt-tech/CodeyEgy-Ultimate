@@ -315,3 +315,77 @@ codyegy web-crawl https://example.com --scope-file scope.json --authorized --max
 ```
 
 The crawl is an attack-surface inventory and safe review aid, not a claim of complete penetration testing. Findings such as a POST form without an obvious CSRF-named field require manual validation.
+
+
+### Active session lifecycle audit
+
+Run the bounded session workflow against a client-owned test account. The command performs a pre-login GET, configured login POST, protected GET, logout POST, then replays the same session against the protected endpoint. Credentials are read from environment variables and are not written to reports. Cookie values are never stored in output.
+
+Example configuration (`session-test.json`):
+
+```json
+{
+  "base_url": "https://staging.example.test/",
+  "scope_file": "scope.txt",
+  "endpoints": {"prelogin": "/login", "login": "/api/login", "protected": "/api/me", "logout": "/api/logout"},
+  "credentials": {"username_env": "CODYEGY_TEST_USERNAME", "password_env": "CODYEGY_TEST_PASSWORD"},
+  "username_field": "email",
+  "password_field": "password",
+  "login_encoding": "json",
+  "expected_status": {"protected": [200], "invalidated": [401, 403]}
+}
+```
+
+Set test-account credentials in the shell, then run:
+
+```bash
+export CODYEGY_TEST_USERNAME='test-user'
+export CODYEGY_TEST_PASSWORD='test-password'
+codyegy session-audit session-test.json --authorized
+```
+
+This initial implementation supports cookie-based sessions and form or JSON login bodies. CSRF token discovery, MFA, bearer tokens returned in JSON, privilege-change rotation, and expiry timing are explicitly reported as limitations. HTTP is refused unless `allow_http_for_staging` is enabled for isolated staging.
+
+
+### Unified website scan
+
+Run the core exact-host web checks from one command:
+
+```bash
+codyegy web-full https://staging.example.test --scope-file scope.json --authorized
+```
+
+The orchestrator runs DNS and passive Certificate Transparency inventory, bounded common TCP-port checks, HTTP/TLS and security-header checks, a same-host GET crawl that inventories pages/forms/scripts, conventional OpenAPI/Swagger discovery, CORS preflight checks, discovery-file status checks, and sensitive-path HEAD checks. It combines findings and preserves partial results if one module fails. It does not submit forms, download suspected sensitive files, or invoke discovered API operations.
+
+### Egyptian vehicle plate format
+
+```bash
+codyegy plate-egypt '١٢٣ س د ر'
+```
+
+This validates common standard plate shapes and normalizes Arabic digits. It does not verify registration or query an official registry. No owner identity or personal data is accessed. A live lookup requires an authorized official service integration; CodyEgy does not invent or scrape a private registry.
+
+### Session lifecycle
+
+```bash
+codyegy session-audit session-test.json --authorized
+```
+
+Uses client test-account credentials from environment variables and checks login, protected access, logout, and replay of the same session after logout.
+
+
+### Expanded domain OSINT
+
+The existing `domain` command now also reports public DNS records (A/AAAA, MX, NS, TXT, CAA and DMARC TXT) and summarizes whether SPF/DMARC records were observed. Install the optional DNS dependency with:
+
+```bash
+pip install -e '.[osint]'
+codyegy domain example.com
+```
+
+This is passive DNS metadata only: it does not enumerate guessed DKIM selectors, send mail, or identify domain users. If dnspython is not installed, the command reports that the optional enrichment is unavailable while retaining the existing DNS/RDAP result.
+
+
+### Synthetic cross-account object access review (BOLA/IDOR)
+
+Use `codyegy object-access-audit object-access-test.json --authorized` with two or more client-owned test accounts and synthetic objects created for the assessment. This performs GET-only owner/non-owner status comparisons, retains no response bodies or session values, and reports non-owner 2xx responses as high-priority review leads. See [docs/OBJECT_ACCESS_AUDIT.md](docs/OBJECT_ACCESS_AUDIT.md) for the configuration format and safety limits.

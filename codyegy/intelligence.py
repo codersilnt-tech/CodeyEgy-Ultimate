@@ -121,6 +121,60 @@ def image_search_sources(path: str | Path) -> dict[str, Any]:
     }
 
 
+
+def _domain_dns_posture(domain: str) -> dict[str, Any]:
+    """Collect bounded public DNS records useful for passive domain OSINT."""
+    try:
+        import dns.resolver
+    except ImportError:
+        return {"status": "optional_dependency_missing",
+                "install": "pip install 'codyegy[osint]'",
+                "note": "Install dnspython to query MX, NS, TXT, CAA and DMARC records."}
+    resolver = dns.resolver.Resolver()
+    resolver.timeout = 2.0
+    resolver.lifetime = 4.0
+    records: dict[str, list[str]] = {}
+    errors: dict[str, str] = {}
+    for record_type, name in (
+        ("A", domain), ("AAAA", domain), ("MX", domain), ("NS", domain),
+        ("TXT", domain), ("CAA", domain), ("TXT", "_dmarc." + domain),
+    ):
+        key = "DMARC_TXT" if name.startswith("_dmarc.") else record_type
+        try:
+            answer = resolver.resolve(name, record_type, raise_on_no_answer=False)
+            values = []
+            if answer.rrset is not None:
+                for item in answer:
+                    values.append(item.to_text()[:500])
+            records[key] = values[:30]
+        except Exception as exc:
+            errors[key] = type(exc).__name__
+    root_txt = " ".join(records.get("TXT", [])).lower()
+    dmarc_txt = " ".join(records.get("DMARC_TXT", [])).lower()
+    spf_records = [item for item in records.get("TXT", []) if "v=spf1" in item.lower()]
+    dmarc_records = [item for item in records.get("DMARC_TXT", []) if "v=dmarc1" in item.lower()]
+    dmarc_policy = None
+    if dmarc_records:
+        match = re.search(r"(?:^|;)\\s*p\\s*=\\s*(none|quarantine|reject)", dmarc_txt)
+        dmarc_policy = match.group(1) if match else "unspecified"
+    return {
+        "status": "completed",
+        "records": records,
+        "errors": errors,
+        "email_security": {
+            "spf_present": bool(spf_records),
+            "spf_record_count": len(spf_records),
+            "dmarc_present": bool(dmarc_records),
+            "dmarc_policy": dmarc_policy,
+            "mx_record_count": len(records.get("MX", [])),
+            "note": "DNS posture observations only; SPF/DMARC absence or policy is not proof of compromise.",
+        },
+        "limitations": [
+            "DNS answers may be cached, filtered, split-horizon, or provider-specific.",
+            "DKIM selectors are not guessed or brute-forced; no mail is sent.",
+        ],
+    }
+
 def domain_intelligence(domain: str) -> dict[str, Any]:
     host = domain.strip().lower().rstrip(".")
     if "://" in host:
@@ -143,6 +197,7 @@ def domain_intelligence(domain: str) -> dict[str, Any]:
     return {"project": "CodyEgy", "module": "domain_intelligence", "created_utc": _now(),
             "domain": host, "resolved_addresses": answers, "dns_error": dns_error,
             "rdap": rdap, "rdap_error": rdap_error,
+            "dns_posture": _domain_dns_posture(host),
             "limitations": ["RDAP data depends on registry publication and may omit fields.",
                             "This is passive/public inventory, not a security or ownership verification."]}
 

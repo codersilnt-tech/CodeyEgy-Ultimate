@@ -1,7 +1,7 @@
 from __future__ import annotations
 import argparse
 import json
-from .core import assess_website, osint_lookup, save_report
+from .core import osint_lookup, save_report
 from .intelligence import (image_intelligence, image_search_sources, domain_intelligence,
                           ip_intelligence, email_exposure, export_html_report)
 from .history import compare_report_files
@@ -9,7 +9,7 @@ from .history import compare_report_files
 def show(data):
     if "findings" in data:
         summary = data.get("summary", {})
-        print("\\n=== CODYEGY AUTHORIZED SURFACE ASSESSMENT ===")
+        print("\n=== CODYEGY AUTHORIZED SURFACE ASSESSMENT ===")
         print("Target:", data.get("scope", {}).get("active_target", data.get("target")))
         print("Resolved IPs:", ", ".join(summary.get("resolved_ips", [])) or "None")
         print("Passive subdomain candidates:", summary.get("subdomain_candidates", 0))
@@ -23,7 +23,7 @@ def show(data):
         print("JavaScript references:", len(recon.get("javascript_references", [])))
         print("Sensitive-path status checks:", len(recon.get("sensitive_path_status", [])))
         print("CORS observation:", recon.get("cors", {}).get("allow_origin", "Not observed"))
-        print("\\n--- OPEN PORTS / SERVICES ---")
+        print("\n--- OPEN PORTS / SERVICES ---")
         for port in data.get("evidence", {}).get("port_scan", []):
             if port.get("state") == "open":
                 print(f"{port['port']:>5}/tcp  OPEN  {port['service']}  {port.get('banner') or ''}")
@@ -32,7 +32,7 @@ def show(data):
         ssh = data.get("evidence", {}).get("ssh", {})
         if ssh:
             print("SSH:", ssh.get("banner") or "reachable; banner not disclosed")
-        print("\\n--- RANKED FINDINGS ---")
+        print("\n--- RANKED FINDINGS ---")
         for i, item in enumerate(data["findings"], 1):
             print(f"{i}. [{item['severity']}] {item['title']}")
             print(f"   {item['description']}")
@@ -44,7 +44,7 @@ def show(data):
         print("Severity totals:", summary.get("severity_counts", {}))
     else:
         print(json.dumps(data, indent=2, ensure_ascii=False))
-    print("\\nLimitations:")
+    print("\nLimitations:")
     for item in data.get("limitations", []):
         print(f"- {item}")
 
@@ -94,6 +94,13 @@ def main():
     web_crawl.add_argument("--max-pages", type=int, default=50)
     web_crawl.add_argument("--max-depth", type=int, default=3)
     web_crawl.add_argument("--delay", type=float, default=0.25)
+    web_full = sub.add_parser("web-full", help="Run the unified web configuration, crawl, and API inventory assessment")
+    web_full.add_argument("url")
+    web_full.add_argument("--scope-file", required=True)
+    web_full.add_argument("--authorized", action="store_true")
+    web_full.add_argument("--max-pages", type=int, default=50)
+    web_full.add_argument("--max-depth", type=int, default=3)
+    web_full.add_argument("--delay", type=float, default=0.25)
     web_audit = sub.add_parser("web-audit", help="Run an exact-scope low-impact web configuration assessment")
     web_audit.add_argument("url")
     web_audit.add_argument("--scope-file", required=True)
@@ -103,9 +110,17 @@ def main():
     input_probe.add_argument("--scope-file", required=True)
     input_probe.add_argument("--param", action="append", required=True, help="Explicit query parameter name; repeat up to 10 times")
     input_probe.add_argument("--authorized", action="store_true")
+    plate = sub.add_parser("plate-egypt", help="Validate the format of an Egyptian vehicle plate (no registry lookup)")
+    plate.add_argument("value", help="Plate characters as printed on the plate")
+    session = sub.add_parser("session-audit", help="Test login, session cookie rotation, protected access and logout invalidation")
+    session.add_argument("config_json", help="Local JSON config; credentials are read only from environment variables")
+    session.add_argument("--authorized", action="store_true")
     authz = sub.add_parser("authz-matrix", help="Run GET-only access-control checks with client test sessions")
     authz.add_argument("config_json", help="Local JSON config; session values must be environment variables")
     authz.add_argument("--authorized", action="store_true")
+    object_access = sub.add_parser("object-access-audit", help="Run GET-only cross-account checks against configured synthetic objects")
+    object_access.add_argument("config_json", help="JSON config with synthetic object IDs and test-account environment variables")
+    object_access.add_argument("--authorized", action="store_true")
     web_review = sub.add_parser("web-review", help="Review authentication, upload and API inventory from saved JSON")
     web_review.add_argument("crawl_json", help="JSON report produced by web-crawl")
     web_review.add_argument("--api-json", help="Optional API inventory JSON report")
@@ -145,6 +160,16 @@ No face recognition, password testing, credential attacks, exploitation or data 
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
         return
+    if args.command == "web-full":
+        from .web_full_scan import run_web_full_scan
+        if not args.authorized:
+            parser.error("Full web scan requires --authorized confirmation.")
+        data = run_web_full_scan(args.url, args.scope_file, authorized=True,
+                                 max_pages=args.max_pages, max_depth=args.max_depth,
+                                 delay=args.delay)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\n[+] Report:", save_report(data))
+        return
     if args.command == "web-audit":
         from .web_assessment import audit_web_target
         if not args.authorized:
@@ -171,11 +196,32 @@ No face recognition, password testing, credential attacks, exploitation or data 
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("[+] Report:", save_report(data))
         return
+    if args.command == "plate-egypt":
+        from .egyptian_plate import validate_egyptian_plate
+        data = validate_egyptian_plate(args.value)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        return
+    if args.command == "session-audit":
+        from .session_audit import run_session_audit
+        if not args.authorized:
+            parser.error("Session audit requires --authorized confirmation.")
+        data = run_session_audit(args.config_json, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\n[+] Report:", save_report(data))
+        return
     if args.command == "authz-matrix":
         from .authz_matrix import run_authorization_matrix
         if not args.authorized:
             parser.error("Authorization matrix requires --authorized confirmation.")
         data = run_authorization_matrix(args.config_json, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "object-access-audit":
+        from .object_access_audit import run_object_access_audit
+        if not args.authorized:
+            parser.error("Object-access audit requires --authorized confirmation.")
+        data = run_object_access_audit(args.config_json, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
         return
@@ -208,7 +254,11 @@ No face recognition, password testing, credential attacks, exploitation or data 
     if args.command == "scan":
         if not args.authorized:
             parser.error("Website assessment requires --authorized confirmation.")
-        data = assess_website(args.url, authorized=True)
+        from .gui_engine import run_authorized_web_assessment
+        data = run_authorized_web_assessment(args.url, "reports", authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\n[+] Report:", save_report(data))
+        return
     elif args.command == "image":
         data = image_intelligence(args.path, run_ocr=args.ocr)
     elif args.command == "image-search":
