@@ -10,12 +10,15 @@ requirements = python3,kivy,rich,phonenumbers,pillow
 orientation = portrait
 fullscreen = 0
 android.permissions = INTERNET
+android.sdk_path = /usr/local/lib/android/sdk
+android.skip_update = True
 android.api = 35
-android.minapi = 23
+android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a
 android.accept_sdk_license = True
 android.debug_artifact = apk
 p4a.bootstrap = sdl2
+p4a.branch = v2024.01.21
 log_level = 2
 
 [buildozer]

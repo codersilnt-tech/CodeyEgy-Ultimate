@@ -3,7 +3,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, "feature/**"]
+    branches: [main, "feature/**", "fix/**"]
     tags:
       - "v*"
 
@@ -17,21 +17,40 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install Android and Buildozer dependencies
+      - name: Set up stable Android SDK packages
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools build-tools;35.0.0 platforms;android-35"
+      - name: Prepare Buildozer SDK compatibility
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          test -n "$SDK"
+          mkdir -p "$SDK/tools/bin"
+          SDKMANAGER="$(command -v sdkmanager)"
+          test -x "$SDKMANAGER"
+          ln -sf "$SDKMANAGER" "$SDK/tools/bin/sdkmanager"
+          test -x "$SDK/build-tools/35.0.0/aidl"
+          echo "Using Android SDK at $SDK"
+      - name: Install Buildozer dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y git zip unzip build-essential autoconf libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev \
             libltdl-dev libsqlite3-dev libbz2-dev libreadline-dev liblzma-dev
           python -m pip install --upgrade pip
-          python -m pip install "Cython<3" buildozer
+          python -m pip install "Cython<3" "buildozer==1.5.0"
+          python --version
       - name: Build debug APK
-        run: buildozer android debug
+        run: python -m buildozer android debug
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
