@@ -130,7 +130,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
         from .apk_analyzer import analyze_apk
         data = analyze_apk(args.path)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     if args.command == "report-pdf":
         from .report_pdf import export_pdf_report
@@ -167,7 +167,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
             allow_search = answer == "YES"
         data = osint_lookup(args.command, args.value, allow_external_search=allow_search)
     show(data)
-    print("\\n[+] Report:", save_report(data))
+    print("\n[+] Report:", save_report(data))
 
 if __name__ == "__main__":
     main()
