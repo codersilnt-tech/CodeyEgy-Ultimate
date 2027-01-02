@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -5,7 +6,7 @@ from unittest.mock import patch
 
 from codyegy.intelligence import (
     image_intelligence, image_search_sources, domain_intelligence,
-    ip_intelligence, email_exposure,
+    ip_intelligence, email_exposure, export_html_report,
 )
 
 
@@ -48,6 +49,38 @@ class IntelligenceTests(unittest.TestCase):
         result = email_exposure("person@example.org", allow_external=False)
         self.assertEqual(result["status"], "not_checked")
         self.assertIn("requires explicit", result["note"])
+
+    def test_html_report_is_structured_and_escapes_untrusted_content(self):
+        report = Path(self.tmp.name) / "report.json"
+        report.write_text(json.dumps({
+            "assessment_type": "Web audit",
+            "target": "example.test",
+            "summary": {"total": 1, "severity_counts": {"HIGH": 1}},
+            "findings": [{
+                "id": "F-001", "severity": "HIGH", "title": "<script>alert(1)</script>",
+                "description": "Missing header", "status": "potential",
+                "asset": "example.test", "evidence": {"header": "X-Test"},
+                "recommendation": "Configure the header."
+            }],
+            "limitations": ["Low-impact assessment only."]
+        }), encoding="utf-8")
+        output = export_html_report(report)
+        html = Path(output).read_text(encoding="utf-8")
+        self.assertIn("Executive summary", html)
+        self.assertIn("Detailed findings", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn("<script>alert(1)</script>", html)
+        self.assertIn("F-001", html)
+
+    def test_html_report_uses_rtl_for_arabic_content(self):
+        report = Path(self.tmp.name) / "arabic.json"
+        report.write_text(json.dumps({
+            "assessment_type": "تقرير أمني",
+            "findings": [{"title": "مشكلة أمنية", "severity": "LOW"}]
+        }, ensure_ascii=False), encoding="utf-8")
+        html = Path(export_html_report(report)).read_text(encoding="utf-8")
+        self.assertIn('<html lang="ar" dir="rtl">', html)
+        self.assertIn("تقرير أمني", html)
 
     def test_invalid_image_path_is_rejected(self):
         with self.assertRaises(FileNotFoundError):
