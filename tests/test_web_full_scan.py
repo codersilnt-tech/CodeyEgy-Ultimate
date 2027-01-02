@@ -31,12 +31,14 @@ class WebFullScanTests(unittest.TestCase):
                  patch("codyegy.web_full_scan.crawl_web_target",
                        return_value={"findings": [{"title": "forms"}]}), \
                  patch("codyegy.web_full_scan.inventory_openapi",
-                       return_value={"findings": [{"title": "api"}]}):
+                       return_value={"findings": [{"title": "api"}]}),
+                 patch("codyegy.web_full_scan.review_web_inventory",
+                       return_value={"findings": [{"title": "form review"}]}):
                 result = run_web_full_scan("https://example.test", str(path), authorized=True)
-            self.assertEqual(result["execution"]["modules_attempted"], 5)
-            self.assertEqual(result["execution"]["modules_completed"], 5)
-            self.assertEqual(len(result["findings"]), 5)
-            self.assertEqual(result["summary"]["total"], 5)
+            self.assertEqual(result["execution"]["modules_attempted"], 6)
+            self.assertEqual(result["execution"]["modules_completed"], 6)
+            self.assertEqual(len(result["findings"]), 6)
+            self.assertEqual(result["summary"]["total"], 6)
         finally:
             folder.cleanup()
 
@@ -88,6 +90,8 @@ class WebFullScanTests(unittest.TestCase):
                  patch("codyegy.web_full_scan.crawl_web_target",
                        return_value={"findings": []}), \
                  patch("codyegy.web_full_scan.inventory_openapi",
+                       return_value={"findings": []}),
+                 patch("codyegy.web_full_scan.review_web_inventory",
                        return_value={"findings": []}):
                 result = run_web_full_scan("https://example.test", str(path), authorized=True)
             self.assertEqual(result["execution"]["modules_completed"], 4)
