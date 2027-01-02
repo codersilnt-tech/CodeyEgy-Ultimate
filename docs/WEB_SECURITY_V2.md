@@ -28,9 +28,22 @@ Wildcards, URL paths, ports, and implicit subdomains are rejected. The new low-i
 
 Missing headers are reported as potential configuration findings, not confirmed exploitable vulnerabilities. This milestone is not a full penetration test and does not test authentication, authorization, injection, business logic, or exploitability.
 
-## Local usage (after CLI integration)
+## CLI usage
 
-The next integration step will expose the new engine through the CLI and connect report generation to saved assessments. Until then, these modules are importable APIs and the test suite is their validation surface.
+Create `scope.json` as shown above, then run:
+
+```bash
+codyegy web-audit https://www.client.example --scope-file scope.json --authorized
+```
+
+The JSON result is saved in the existing local reports directory. Install the optional PDF dependency and export a branded report:
+
+```bash
+python -m pip install 'codyegy[reports]'
+codyegy report-pdf reports/ASSESSMENT.json --output reports/client-assessment.pdf --client "Client Name" --company "Your Company"
+```
+
+Use the actual JSON path printed by the web-audit command. PDF output uses ReportLab and is intentionally not included in the Android APK dependencies.
 
 ## Platform strategy
 
