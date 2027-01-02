@@ -235,3 +235,14 @@ codyegy web-crawl https://example.com --scope-file scope.json --authorized --max
 ```
 
 The crawl is an attack-surface inventory and safe review aid, not a claim of complete penetration testing. Findings such as a POST form without an obvious CSRF-named field require manual validation.
+
+
+## Offline iOS IPA analysis
+
+CodyEgy can inspect a locally supplied iOS IPA archive without installing or executing it:
+
+~~~bash
+codyegy ipa ./application.ipa
+~~~
+
+The standard-library analyzer reads the app's `Info.plist`, bundle/version metadata, App Transport Security settings, custom URL schemes, and basic main-executable Mach-O header indicators. It applies archive size and entry-count limits, computes a local SHA-256, and saves a JSON report. It does not dump Keychain data, bypass SSL pinning or jailbreak checks, inspect runtime storage, decrypt apps, or perform dynamic testing. ATS exceptions and deep-link schemes are review indicators and require application-context validation.
