@@ -17,7 +17,7 @@ class WebFullScanTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             run_web_full_scan("https://example.test", "scope.json")
 
-    def test_runs_all_three_core_modules_and_combines_findings(self):
+    def test_runs_all_four_core_modules_and_combines_findings(self):
         folder, path = self._scope()
         try:
             with patch("codyegy.web_full_scan.audit_web_surface",
@@ -32,7 +32,7 @@ class WebFullScanTests(unittest.TestCase):
             self.assertEqual(result["execution"]["modules_attempted"], 4)
             self.assertEqual(result["execution"]["modules_completed"], 4)
             self.assertEqual(len(result["findings"]), 4)
-            self.assertEqual(result["summary"]["total"], 3)
+            self.assertEqual(result["summary"]["total"], 4)
         finally:
             folder.cleanup()
 
@@ -48,7 +48,7 @@ class WebFullScanTests(unittest.TestCase):
                  patch("codyegy.web_full_scan.inventory_openapi",
                        return_value={"findings": []}):
                 result = run_web_full_scan("https://example.test", str(path), authorized=True)
-            self.assertEqual(result["execution"]["modules_completed"], 2)
+            self.assertEqual(result["execution"]["modules_completed"], 3)
             self.assertEqual(len(result["execution"]["modules_failed"]), 1)
             self.assertEqual(result["modules"]["web_configuration"]["status"], "failed")
         finally:
