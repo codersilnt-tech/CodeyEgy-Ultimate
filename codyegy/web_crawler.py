@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import deque
 from html.parser import HTMLParser
+import re
 import ssl
 import time
 import urllib.error
@@ -75,6 +76,27 @@ def _safe_url(base: str, candidate: str, host: str) -> str | None:
         return None
 
 
+
+def _extract_api_paths(script: str, base_url: str, host: str) -> set[str]:
+    """Extract likely API route references from JavaScript without executing it."""
+    candidates = set()
+    call_patterns = (
+        re.compile(r"""(?:fetch|axios\.(?:get|post|put|patch|delete))\s*\(\s*(['"])([^'"]{1,2048})\1""", re.IGNORECASE),
+        re.compile(r"""\.open\s*\(\s*['"][A-Z]+['"]\s*,\s*(['"])([^'"]{1,2048})\1""", re.IGNORECASE),
+    )
+    route_pattern = re.compile(r"""(['"])((?:/api/|/graphql(?:/|$)|/v[0-9]+/)[^'"]{0,1024})\1""", re.IGNORECASE)
+    for pattern in call_patterns:
+        for match in pattern.finditer(script):
+            resolved = _safe_url(base_url, match.group(2), host)
+            if resolved:
+                candidates.add(resolved)
+    for match in route_pattern.finditer(script):
+        resolved = _safe_url(base_url, match.group(2), host)
+        if resolved:
+            candidates.add(resolved)
+    return candidates
+
+
 def crawl_web_target(url: str, scope_file: str, *, authorized: bool = False,
                      max_pages: int = 50, max_depth: int = 3,
                      timeout: int = 8, max_bytes: int = 262144,
@@ -103,6 +125,7 @@ def crawl_web_target(url: str, scope_file: str, *, authorized: bool = False,
     forms: list[dict] = []
     scripts: set[str] = set()
     findings: list[dict] = []
+    api_endpoints: set[str] = set()
 
     while queue and len(pages) < max_pages:
         current, depth = queue.popleft()
@@ -177,6 +200,36 @@ def crawl_web_target(url: str, scope_file: str, *, authorized: bool = False,
                 if resolved and resolved not in visited:
                     queue.append((resolved, depth + 1))
 
+    # Inspect bounded same-host JavaScript assets without executing scripts.
+    script_samples = 0
+    for script_url in sorted(scripts)[:min(50, max_pages)]:
+        try:
+            if delay:
+                time.sleep(delay)
+            script_request = urllib.request.Request(script_url, headers={
+                "User-Agent": "CodyEgy/3.0 authorized-crawler",
+                "Accept": "application/javascript,text/javascript,*/*;q=0.1"
+            }, method="GET")
+            with opener.open(script_request, timeout=timeout) as script_response:
+                script_type = script_response.headers.get("Content-Type", "").lower()
+                if "javascript" not in script_type and "ecmascript" not in script_type and "text/plain" not in script_type:
+                    continue
+                script_body = script_response.read(max_bytes)
+            script_samples += 1
+            api_endpoints.update(_extract_api_paths(
+                script_body.decode("utf-8", errors="replace"), script_url, host))
+        except (urllib.error.URLError, TimeoutError, OSError):
+            continue
+
+    if api_endpoints:
+        findings.append(make_finding(
+            title="Potential API routes discovered in JavaScript",
+            severity="INFO", category="web_api_inventory", asset=start_url,
+            description="Static JavaScript inspection identified same-host API route references. This is an inventory lead, not evidence of a vulnerability.",
+            recommendation="Review each discovered route for authentication, authorization, input validation, rate limiting, and data minimization using approved test accounts.",
+            evidence={"endpoint_count": len(api_endpoints)},
+            status="needs_review", confidence="low"))
+
     return {
         "project": scope["project"], "version": "3.0-development",
         "assessment_type": "authorized_bounded_web_crawl",
@@ -185,6 +238,7 @@ def crawl_web_target(url: str, scope_file: str, *, authorized: bool = False,
                   "authorization_reference": scope["authorization_reference"]},
         "crawl": {"pages_requested": len(pages), "pages_discovered": len(visited),
                   "forms_discovered": len(forms), "scripts_discovered": len(scripts),
+                  "script_samples_analyzed": script_samples, "api_endpoints_discovered": len(api_endpoints),
                   "max_pages": max_pages, "max_depth": max_depth,
                   "request_delay_seconds": delay},
         "pages": pages, "forms": forms, "script_references": sorted(scripts),
