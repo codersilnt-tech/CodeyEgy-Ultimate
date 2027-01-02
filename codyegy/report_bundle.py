@@ -17,7 +17,10 @@ def _target_host(data: dict[str, Any]) -> str:
     scope = data.get("scope")
     if isinstance(scope, dict) and scope.get("active_host"):
         return str(scope["active_host"]).lower().rstrip(".")
-    value = str(data.get("target") or data.get("domain") or data.get("ip") or "").strip()
+    api_inventory = data.get("api_inventory")
+    if isinstance(api_inventory, dict) and api_inventory.get("origin"):
+        return _target_host({"target": api_inventory["origin"]})
+    value = str(data.get("target") or data.get("domain") or data.get("ip") or data.get("origin") or "").strip()
     if not value:
         return ""
     parsed = urlsplit(value if "://" in value else "https://" + value)
