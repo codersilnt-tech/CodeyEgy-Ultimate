@@ -95,6 +95,16 @@ bash scripts/termux-x11-gui.sh
 
 See [docs/TERMUX_GUI.md](docs/TERMUX_GUI.md) for setup and troubleshooting.
 
+### Optional APK analysis in Debian / Termux:X11
+
+The Kivy interface exposes **Android APK analysis** only when the optional Androguard parser is installed in the Python environment running the GUI. Inside Debian, install the extra from the project directory:
+
+~~~bash
+python3 -m pip install -e ".[android]"
+~~~
+
+The standalone Android debug APK does not bundle Androguard, so this analysis mode is intentionally hidden there. Use the Termux/Linux CLI with the same optional extra, or run the Kivy GUI inside Debian, to analyze local APK files. Analysis is static and does not install or execute the APK.
+
 ## Direct commands
 
 ~~~bash
