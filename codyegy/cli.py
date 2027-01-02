@@ -104,6 +104,9 @@ def main():
     web_review = sub.add_parser("web-review", help="Review authentication, upload and API inventory from saved JSON")
     web_review.add_argument("crawl_json", help="JSON report produced by web-crawl")
     web_review.add_argument("--api-json", help="Optional API inventory JSON report")
+    combine = sub.add_parser("report-combine", help="Combine same-target assessment JSON reports")
+    combine.add_argument("json_paths", nargs="+", help="Two or more local JSON assessment reports")
+    combine.add_argument("--output", default="reports/combined_assessment.json")
     pdf_report = sub.add_parser("report-pdf", help="Export a saved assessment JSON as branded PDF")
     pdf_report.add_argument("json_path")
     pdf_report.add_argument("--output", required=True)
@@ -171,6 +174,12 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = review_web_inventory(crawl_data, api_data)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\\n[+] Report:", save_report(data))
+        return
+    if args.command == "report-combine":
+        from .report_bundle import combine_assessment_files
+        data = combine_assessment_files(args.json_paths, args.output)
+        print("[+] Combined report:", data["report_file"])
+        print("Findings:", data["summary"])
         return
     if args.command == "report-pdf":
         from .report_pdf import export_pdf_report
