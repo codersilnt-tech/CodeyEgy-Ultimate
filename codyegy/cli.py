@@ -118,6 +118,9 @@ def main():
     authz = sub.add_parser("authz-matrix", help="Run GET-only access-control checks with client test sessions")
     authz.add_argument("config_json", help="Local JSON config; session values must be environment variables")
     authz.add_argument("--authorized", action="store_true")
+    object_access = sub.add_parser("object-access-audit", help="Run GET-only cross-account checks against configured synthetic objects")
+    object_access.add_argument("config_json", help="JSON config with synthetic object IDs and test-account environment variables")
+    object_access.add_argument("--authorized", action="store_true")
     web_review = sub.add_parser("web-review", help="Review authentication, upload and API inventory from saved JSON")
     web_review.add_argument("crawl_json", help="JSON report produced by web-crawl")
     web_review.add_argument("--api-json", help="Optional API inventory JSON report")
@@ -213,6 +216,14 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = run_authorization_matrix(args.config_json, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("\n[+] Report:", save_report(data))
+        return
+    if args.command == "object-access-audit":
+        from .object_access_audit import run_object_access_audit
+        if not args.authorized:
+            parser.error("Object-access audit requires --authorized confirmation.")
+        data = run_object_access_audit(args.config_json, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
         return
     if args.command == "web-review":
         from pathlib import Path
