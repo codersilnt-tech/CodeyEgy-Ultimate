@@ -103,6 +103,13 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
 
     modules: dict[str, Any] = {}
     errors: list[dict[str, str]] = []
+
+    def run_security_review() -> dict[str, Any]:
+        inventory = modules.get("site_inventory")
+        if not isinstance(inventory, dict) or inventory.get("status") == "failed":
+            raise RuntimeError("Site inventory unavailable; metadata review skipped.")
+        return review_web_inventory(inventory, modules.get("api_spec_inventory"))
+
     jobs = (
         ("network_surface", lambda: assess_website(url, authorized=True)),
         ("web_configuration", lambda: audit_web_target(url, str(scope), authorized=True)),
@@ -111,10 +118,7 @@ def run_web_full_scan(url: str, scope_file: str, *, authorized: bool = False,
             max_depth=max_depth, delay=delay)),
         ("api_spec_inventory", lambda: inventory_openapi(
             url, str(scope), authorized=True, delay=delay)),
-        ("security_review", lambda: review_web_inventory(
-            modules["site_inventory"], modules.get("api_spec_inventory"))
-            if modules.get("site_inventory", {}).get("status") != "failed"
-            else (_ for _ in ()).throw(RuntimeError("Site inventory unavailable; metadata review skipped."))),
+        ("security_review", run_security_review),
         ("surface_checks", lambda: audit_web_surface(
             url, str(scope), authorized=True, delay=delay)),
     )
