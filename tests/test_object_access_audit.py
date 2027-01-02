@@ -91,7 +91,7 @@ class ObjectAccessAuditTests(unittest.TestCase):
             serialized = json.dumps(result)
             self.assertNotIn("owner-secret", serialized)
             self.assertNotIn("other-secret", serialized)
-            self.assertNotIn("synthetic":true", serialized)
+            self.assertNotIn('{"synthetic":true}', serialized)
 
     def test_rejects_cross_host_scope_escape(self):
         with tempfile.TemporaryDirectory() as folder:
