@@ -40,7 +40,7 @@ class CodyEgyApp(App):
         )
         brand.bind(size=lambda widget, value: setattr(widget, "text_size", value))
         self.root_box.add_widget(brand)
-        self.mode = Spinner(text="Website assessment", values=("Website assessment", "Public OSINT"),
+        self.mode = Spinner(text="Website assessment", values=("Website assessment", "Public OSINT", "Android APK analysis"),
                             size_hint_y=None, height=dp(48), background_normal="",
                             background_color=(0.07, 0.16, 0.25, 1), color=(0.9, 0.96, 1, 1))
         self.mode.bind(text=self._mode_changed)
@@ -92,10 +92,12 @@ class CodyEgyApp(App):
 
     def _mode_changed(self, _spinner, value):
         website = value == "Website assessment"
+        apk_mode = value == "Android APK analysis"
         self.query.hint_text = ("https://your-authorized-domain.example" if website
+                                else "Path to a local .apk file" if apk_mode
                                 else "Username/email/phone, image path, domain or IP address")
-        self.kind.height = dp(0) if website else dp(44)
-        self.kind.disabled = website
+        self.kind.height = dp(0) if website or apk_mode else dp(44)
+        self.kind.disabled = website or apk_mode
         self.auth_row.height = dp(42) if website else dp(0)
         self.auth_row.disabled = not website
         self.auth.disabled = not website
@@ -106,6 +108,7 @@ class CodyEgyApp(App):
             self.status.text = "Enter a target or OSINT query first."
             return
         website = self.mode.text == "Website assessment"
+        apk_mode = self.mode.text == "Android APK analysis"
         if website and not self.auth.active:
             self.status.text = "Authorization confirmation is required."
             return
@@ -113,13 +116,16 @@ class CodyEgyApp(App):
         self.status.text = "Working…"
         kind = self.kind.text
         self.report_dir.mkdir(parents=True, exist_ok=True)
-        worker = threading.Thread(target=self._worker, args=(website, value, kind), daemon=True)
+        worker = threading.Thread(target=self._worker, args=(website, apk_mode, value, kind), daemon=True)
         worker.start()
 
-    def _worker(self, website, value, kind):
+    def _worker(self, website, apk_mode, value, kind):
         try:
             if website:
                 data = assess_website(value, authorized=True)
+            elif apk_mode:
+                from codyegy.apk_analyzer import analyze_apk
+                data = analyze_apk(value)
             elif kind == "image":
                 data = image_intelligence(value)
             elif kind == "image-search":
