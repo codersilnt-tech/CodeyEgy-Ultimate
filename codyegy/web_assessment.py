@@ -132,7 +132,7 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
                 evidence={"response_status": response_data["status"], "header": header},
                 status="potential", confidence="medium"))
 
-    findings.extend(_cookie_findings(host, set_cookies))
+    tls_data = None\n    if final.scheme == "https":\n        try:\n            tls_data = _tls_details(host, addresses, timeout)\n            findings.extend(_tls_findings(host, tls_data))\n        except (ssl.SSLError, OSError, ValueError) as exc:\n            findings.append(make_finding(\n                title="TLS certificate or handshake verification failed", severity="HIGH",\n                category="tls_certificate", asset=host,\n                description="A verified TLS session could not be established for certificate inspection.",\n                recommendation="Inspect certificate validity, hostname coverage, trust chain, and TLS configuration.",\n                evidence={"error_type": type(exc).__name__},\n                status="needs_review", confidence="medium"))\n\n    findings.extend(_cookie_findings(host, set_cookies))
     findings.extend(_csp_findings(host, headers.get("content-security-policy", "")))
 
     return {"project": scope["project"], "version": "2.1-development",
@@ -140,7 +140,7 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
             "target": target.split("?", 1)[0], "resolved_addresses": addresses,
             "scope": {"allowed_hosts": scope["allowed_hosts"], "active_host": host,
                       "authorization_reference": scope["authorization_reference"]},
-            "response": {key: value for key, value in response_data.items() if key != "headers"},
+            "response": {key: value for key, value in response_data.items() if key != "headers"},\n            "tls": tls_data,
             "findings": findings, "summary": summarize(findings),
             "limitations": [
                 "This is a low-impact HTTP configuration assessment, not a full penetration test.",
