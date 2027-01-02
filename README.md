@@ -315,3 +315,33 @@ codyegy web-crawl https://example.com --scope-file scope.json --authorized --max
 ```
 
 The crawl is an attack-surface inventory and safe review aid, not a claim of complete penetration testing. Findings such as a POST form without an obvious CSRF-named field require manual validation.
+
+
+### Active session lifecycle audit
+
+Run the bounded session workflow against a client-owned test account. The command performs a pre-login GET, configured login POST, protected GET, logout POST, then replays the same session against the protected endpoint. Credentials are read from environment variables and are not written to reports. Cookie values are never stored in output.
+
+Example configuration (`session-test.json`):
+
+```json
+{
+  "base_url": "https://staging.example.test/",
+  "scope_file": "scope.txt",
+  "endpoints": {"prelogin": "/login", "login": "/api/login", "protected": "/api/me", "logout": "/api/logout"},
+  "credentials": {"username_env": "CODYEGY_TEST_USERNAME", "password_env": "CODYEGY_TEST_PASSWORD"},
+  "username_field": "email",
+  "password_field": "password",
+  "login_encoding": "json",
+  "expected_status": {"protected": [200], "invalidated": [401, 403]}
+}
+```
+
+Set test-account credentials in the shell, then run:
+
+```bash
+export CODYEGY_TEST_USERNAME='test-user'
+export CODYEGY_TEST_PASSWORD='test-password'
+codyegy session-audit session-test.json --authorized
+```
+
+This initial implementation supports cookie-based sessions and form or JSON login bodies. CSRF token discovery, MFA, bearer tokens returned in JSON, privilege-change rotation, and expiry timing are explicitly reported as limitations. HTTP is refused unless `allow_http_for_staging` is enabled for isolated staging.
