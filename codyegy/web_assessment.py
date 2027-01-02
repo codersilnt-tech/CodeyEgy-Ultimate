@@ -1,9 +1,11 @@
 """Low-impact, exact-scope web configuration assessment."""
 from __future__ import annotations
+
 import ssl
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
+
 from .web_scope import load_scope, validate_target, resolve_public_addresses
 from .web_findings import make_finding, summarize
 
@@ -19,28 +21,92 @@ SECURITY_HEADERS = {
     "permissions-policy": ("INFO", "Explicitly restrict browser features the application does not need."),
 }
 
+def _cookie_findings(host: str, set_cookie_values: list[str]) -> list[dict]:
+    findings = []
+    for index, raw in enumerate(set_cookie_values, 1):
+        parts = [part.strip() for part in raw.split(";")]
+        name = parts[0].split("=", 1)[0].strip() if parts else f"cookie-{index}"
+        attributes = {part.split("=", 1)[0].strip().lower() for part in parts[1:] if part}
+        for attribute, severity, recommendation in (
+            ("secure", "MEDIUM", "Set the Secure attribute so the cookie is sent only over HTTPS."),
+            ("httponly", "LOW", "Set HttpOnly when client-side JavaScript does not need to read this cookie."),
+            ("samesite", "LOW", "Set an appropriate SameSite policy, considering legitimate cross-site flows."),
+        ):
+            if attribute not in attributes:
+                findings.append(make_finding(
+                    title=f"Cookie missing {attribute.title()} attribute",
+                    severity=severity, category="cookie_security", asset=host,
+                    description=f"The response sets cookie '{name}' without the {attribute.title()} attribute.",
+                    recommendation=recommendation,
+                    evidence={"cookie_name": name, "missing_attribute": attribute},
+                    status="potential", confidence="medium"))
+    return findings
+
+def _csp_findings(host: str, csp: str) -> list[dict]:
+    if not csp:
+        return []
+    directives = {}
+    for segment in csp.split(";"):
+        tokens = segment.strip().split()
+        if tokens:
+            directives[tokens[0].lower()] = [token.lower() for token in tokens[1:]]
+    findings = []
+    if "'unsafe-inline'" in directives.get("script-src", []) or "'unsafe-inline'" in directives.get("default-src", []):
+        findings.append(make_finding(
+            title="CSP permits unsafe inline scripts", severity="MEDIUM",
+            category="content_security_policy", asset=host,
+            description="The Content-Security-Policy includes 'unsafe-inline' in script-src or default-src.",
+            recommendation="Prefer nonces or hashes for required inline scripts and remove unsafe-inline where feasible.",
+            evidence={"directive": "script-src/default-src", "value": "'unsafe-inline'"},
+            status="potential", confidence="medium"))
+    if "'unsafe-eval'" in directives.get("script-src", []) or "'unsafe-eval'" in directives.get("default-src", []):
+        findings.append(make_finding(
+            title="CSP permits unsafe eval", severity="LOW",
+            category="content_security_policy", asset=host,
+            description="The Content-Security-Policy permits JavaScript eval-like execution.",
+            recommendation="Remove 'unsafe-eval' and refactor dependent code where feasible.",
+            evidence={"directive": "script-src/default-src", "value": "'unsafe-eval'"},
+            status="potential", confidence="medium"))
+    return findings
+
 def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
                      timeout: int = 8, max_bytes: int = 262144) -> dict:
     if not authorized:
         raise PermissionError("Explicit authorization confirmation is required.")
+    if not 1 <= timeout <= 30:
+        raise ValueError("timeout must be between 1 and 30 seconds.")
+    if not 1024 <= max_bytes <= 1048576:
+        raise ValueError("max_bytes must be between 1 KiB and 1 MiB.")
+
     scope = load_scope(scope_file)
     host, target = validate_target(url, scope)
     addresses = resolve_public_addresses(host)
     request = urllib.request.Request(target, headers={
-        "User-Agent": "CodyEgy/2.0 authorized-web-assessment",
+        "User-Agent": "CodyEgy/2.1 authorized-web-assessment",
         "Accept": "text/html,application/json;q=0.9,*/*;q=0.5"
     }, method="GET")
-    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()), _NoRedirect())
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=ssl.create_default_context()), _NoRedirect())
     findings, response_data = [], {}
+
     try:
         with opener.open(request, timeout=timeout) as response:
             body = response.read(max_bytes)
-            headers = {k.lower(): v for k, v in response.headers.items()}
+            header_items = list(response.headers.items())
+            headers = {key.lower(): value for key, value in header_items}
+            set_cookies = (response.headers.get_all("Set-Cookie", [])
+                           if hasattr(response.headers, "get_all") else
+                           [value for key, value in header_items if key.lower() == "set-cookie"])
             response_data = {"status": response.status, "final_url": response.geturl(),
                              "content_type": headers.get("content-type", ""),
                              "sampled_bytes": len(body), "headers": headers}
     except urllib.error.HTTPError as exc:
-        headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else [])}
+        header_items = list(exc.headers.items()) if exc.headers else []
+        headers = {key.lower(): value for key, value in header_items}
+        set_cookies = ((exc.headers.get_all("Set-Cookie", [])
+                        if hasattr(exc.headers, "get_all") else
+                        [value for key, value in header_items if key.lower() == "set-cookie"])
+                       if exc.headers else [])
         response_data = {"status": exc.code, "final_url": exc.geturl(),
                          "content_type": headers.get("content-type", ""),
                          "sampled_bytes": 0, "headers": headers}
@@ -48,7 +114,7 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
         raise RuntimeError(f"Bounded HTTP request failed: {exc}") from exc
 
     final = urlsplit(response_data["final_url"])
-    if final.hostname != host:
+    if (final.hostname or "").lower().rstrip(".") != host:
         raise PermissionError("The target redirected to a different host; redirect was not accepted as in-scope.")
     if final.scheme != "https":
         findings.append(make_finding(title="HTTPS not used", severity="HIGH",
@@ -56,6 +122,7 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
             description="The final response URL uses HTTP rather than HTTPS.",
             recommendation="Serve the application over HTTPS and redirect HTTP requests to HTTPS.",
             evidence={"final_scheme": final.scheme}, status="confirmed", confidence="high"))
+
     for header, (severity, recommendation) in SECURITY_HEADERS.items():
         if header not in headers:
             findings.append(make_finding(title=f"Missing {header}", severity=severity,
@@ -64,17 +131,22 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
                 recommendation=recommendation,
                 evidence={"response_status": response_data["status"], "header": header},
                 status="potential", confidence="medium"))
-    return {"project": scope["project"], "version": "2.0-development",
+
+    findings.extend(_cookie_findings(host, set_cookies))
+    findings.extend(_csp_findings(host, headers.get("content-security-policy", "")))
+
+    return {"project": scope["project"], "version": "2.1-development",
             "assessment_type": "authorized_low_impact_web_configuration",
             "target": target.split("?", 1)[0], "resolved_addresses": addresses,
             "scope": {"allowed_hosts": scope["allowed_hosts"], "active_host": host,
                       "authorization_reference": scope["authorization_reference"]},
-            "response": {k: v for k, v in response_data.items() if k != "headers"},
+            "response": {key: value for key, value in response_data.items() if key != "headers"},
             "findings": findings, "summary": summarize(findings),
             "limitations": [
                 "This is a low-impact HTTP configuration assessment, not a full penetration test.",
                 "Only the exact authorized hostname is requested; redirects to other hosts are rejected.",
                 "Only a bounded response sample is read; no crawling, login attempts, exploit payloads, or data extraction occur.",
-                "Missing headers are configuration observations and are not automatically exploitable vulnerabilities.",
-                "Private, loopback, link-local, and other non-public resolved addresses are blocked by this initial web-audit command."
+                "Missing headers, cookie attributes, and CSP directives are configuration observations, not proof of exploitability.",
+                "Private, loopback, link-local, and other non-public addresses returned during the preflight DNS lookup are blocked.",
+                "DNS is resolved before urllib opens the connection; this version does not pin the HTTP socket to the preflight IP, so it is not a complete DNS-rebinding/SSRF defense."
             ]}
