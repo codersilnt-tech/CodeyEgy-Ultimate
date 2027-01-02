@@ -2,12 +2,53 @@
 from __future__ import annotations
 
 import ssl
+import socket
+from datetime import datetime, timezone
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
 from .web_scope import load_scope, validate_target, resolve_public_addresses
 from .web_findings import make_finding, summarize
+
+
+def _tls_details(host: str, addresses: list[str], timeout: int) -> dict:
+    """Inspect the verified TLS peer using an approved public IP."""
+    if not addresses:
+        raise RuntimeError("No approved public address is available for TLS inspection.")
+    context = ssl.create_default_context()
+    with socket.create_connection((addresses[0], 443), timeout=timeout) as raw:
+        with context.wrap_socket(raw, server_hostname=host) as conn:
+            cert = conn.getpeercert()
+            not_after = cert.get("notAfter")
+            expires_at = ssl.cert_time_to_seconds(not_after) if not_after else None
+            days_remaining = (int((expires_at - datetime.now(timezone.utc).timestamp()) // 86400)
+                              if expires_at is not None else None)
+            issuer = ", ".join(f"{key}={value}" for group in cert.get("issuer", ())
+                               for key, value in group)
+            sans = [value for kind, value in cert.get("subjectAltName", ()) if kind == "DNS"]
+            cipher = conn.cipher()
+            return {"verified": True, "tls_version": conn.version(),
+                    "cipher": cipher[0] if cipher else None,
+                    "cipher_bits": cipher[2] if cipher else None, "issuer": issuer,
+                    "not_before": cert.get("notBefore"), "not_after": not_after,
+                    "days_until_expiry": days_remaining, "dns_san_count": len(sans),
+                    "hostname": host, "connected_ip": addresses[0]}
+
+
+def _tls_findings(host: str, details: dict) -> list[dict]:
+    remaining = details.get("days_until_expiry")
+    if remaining is None or remaining > 30:
+        return []
+    expired = remaining < 0
+    return [make_finding(
+        title="TLS certificate expired" if expired else "TLS certificate expires soon",
+        severity="HIGH" if expired else "MEDIUM", category="tls_certificate", asset=host,
+        description=("The verified TLS certificate is expired." if expired else
+                     f"The verified TLS certificate expires in {remaining} day(s)."),
+        recommendation="Renew the certificate before expiry and verify automated renewal and deployment.",
+        evidence={"days_until_expiry": remaining, "not_after": details.get("not_after")},
+        status="confirmed", confidence="high")]
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -132,6 +173,20 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
                 evidence={"response_status": response_data["status"], "header": header},
                 status="potential", confidence="medium"))
 
+    tls_data = None
+    if final.scheme == "https":
+        try:
+            tls_data = _tls_details(host, addresses, timeout)
+            findings.extend(_tls_findings(host, tls_data))
+        except (ssl.SSLError, OSError, ValueError) as exc:
+            findings.append(make_finding(
+                title="TLS certificate or handshake verification failed", severity="HIGH",
+                category="tls_certificate", asset=host,
+                description="A verified TLS session could not be established for certificate inspection.",
+                recommendation="Inspect certificate validity, hostname coverage, trust chain, and TLS configuration.",
+                evidence={"error_type": type(exc).__name__},
+                status="needs_review", confidence="medium"))
+
     findings.extend(_cookie_findings(host, set_cookies))
     findings.extend(_csp_findings(host, headers.get("content-security-policy", "")))
 
@@ -141,6 +196,7 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
             "scope": {"allowed_hosts": scope["allowed_hosts"], "active_host": host,
                       "authorization_reference": scope["authorization_reference"]},
             "response": {key: value for key, value in response_data.items() if key != "headers"},
+            "tls": tls_data,
             "findings": findings, "summary": summarize(findings),
             "limitations": [
                 "This is a low-impact HTTP configuration assessment, not a full penetration test.",

@@ -6,7 +6,7 @@ from unittest.mock import patch, MagicMock
 
 from codyegy.web_scope import load_scope, validate_target
 from codyegy.web_findings import make_finding, summarize
-from codyegy.web_assessment import audit_web_target, _cookie_findings, _csp_findings
+from codyegy.web_assessment import audit_web_target, _cookie_findings, _csp_findings, _tls_findings
 
 class WebScopeV2Tests(unittest.TestCase):
     def setUp(self):
@@ -58,7 +58,9 @@ class WebScopeV2Tests(unittest.TestCase):
         response.headers = {"Content-Type":"text/html"}
         response.read.return_value = b"<html>fixture</html>"
         opener.return_value.open.return_value.__enter__.return_value = response
-        with patch("codyegy.web_assessment.urllib.request.Request"):
+        with patch("codyegy.web_assessment.urllib.request.Request"), patch(
+                "codyegy.web_assessment._tls_details",
+                return_value={"verified": True, "days_until_expiry": 90}):
             result = audit_web_target("https://example.test", str(self.scope), authorized=True)
         self.assertGreater(result["summary"]["total"], 0)
         self.assertTrue(all(item["status"] == "potential" for item in result["findings"]))
@@ -84,6 +86,21 @@ class WebScopeV2Tests(unittest.TestCase):
     def test_csp_without_unsafe_directives_is_not_flagged(self):
         self.assertEqual(
             _csp_findings("example.test", "default-src 'self'; script-src 'self'"), [])
+
+    def test_tls_certificate_expiring_soon_is_confirmed(self):
+        findings = _tls_findings("example.test", {
+            "days_until_expiry": 12, "not_after": "Jan 14 00:00:00 2027 GMT"})
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["severity"], "MEDIUM")
+        self.assertEqual(findings[0]["status"], "confirmed")
+
+    def test_valid_tls_certificate_has_no_expiry_finding(self):
+        self.assertEqual(_tls_findings("example.test", {"days_until_expiry": 90}), [])
+
+    def test_expired_tls_certificate_is_high_severity(self):
+        findings = _tls_findings("example.test", {"days_until_expiry": -2})
+        self.assertEqual(findings[0]["severity"], "HIGH")
+        self.assertEqual(findings[0]["status"], "confirmed")
 
     def test_authorization_confirmation_required(self):
         with self.assertRaises(PermissionError):
