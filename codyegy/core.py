@@ -273,6 +273,39 @@ def assess_website(raw_url: str, authorized: bool = False):
             str(exc), "Check reachability and review the target using an approved process.",
         ))
 
+    # A CDN/WAF edge can terminate HTTP while port probes still reach provider infrastructure.
+    response_headers = {str(key).lower(): str(value) for key, value in evidence.get("http", {}).get("headers", {}).items()}
+    server_value = str(evidence.get("http", {}).get("server_header", "")).lower()
+    edge_provider = None
+    if "cloudflare" in server_value or "cf-ray" in response_headers:
+        edge_provider = "cloudflare"
+    elif "akamai" in server_value or any(key.startswith("x-akamai") for key in response_headers):
+        edge_provider = "akamai"
+    elif "cloudfront" in server_value or "x-amz-cf-id" in response_headers:
+        edge_provider = "amazon_cloudfront"
+    evidence["network_context"] = {
+        "http_edge_provider_hint": edge_provider,
+        "port_probe_attribution": "edge_or_origin_not_verified",
+        "note": (
+            "HTTP responses indicate a CDN/edge provider. Open-port observations may describe provider infrastructure, not the origin server; verify origin exposure from an authorized origin-side vantage point."
+            if edge_provider else
+            "Open-port observations are tied to the hostname's resolved network path; origin attribution is not independently verified."
+        ),
+    }
+    if edge_provider:
+        for item in findings:
+            if item.get("type") == "exposed_service":
+                original_severity = item.get("severity")
+                item["severity"] = "INFO"
+                item["description"] += (
+                    f" The HTTP layer indicates {edge_provider}; this port may belong to edge infrastructure rather than the application origin."
+                )
+                item["recommendation"] = (
+                    "Verify whether the port is exposed on the actual origin using an authorized origin-side inventory; do not infer origin exposure from a CDN edge response."
+                )
+                item["evidence"]["original_edge_observation_severity"] = original_severity
+                item["evidence"]["edge_provider_hint"] = edge_provider
+
     # TLS review on the URL port and common HTTPS alternate port, only when TCP is open.
     open_set = {item["port"] for item in open_ports}
     tls_ports = set()
@@ -345,6 +378,7 @@ def assess_website(raw_url: str, authorized: bool = False):
             "SSH review is limited to TCP reachability and an unauthenticated identification banner; no login or brute force is attempted.",
             "No exploit payloads, credential attacks, authenticated tests, crawling, or data extraction are performed.",
             "A port, banner, missing header, or version string is not proof of an exploitable vulnerability.",
+            "When a CDN/WAF edge is detected, port findings are downgraded to informational until origin-side attribution is verified.",
             "CVSS scores are not fabricated; findings are severity-ranked observations with evidence and remediation.",
             "Use a dedicated, authorized penetration-testing engagement for authenticated validation and exploitability assessment.",
         ],
