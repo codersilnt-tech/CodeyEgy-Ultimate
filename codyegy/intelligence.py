@@ -243,7 +243,7 @@ def export_html_report(json_path: str | Path, output_path: str | Path | None = N
             return any(has_arabic(k) or has_arabic(v) for k, v in value.items())
         if isinstance(value, list):
             return any(has_arabic(item) for item in value)
-        return isinstance(value, str) and any("\\u0600" <= char <= "\\u06ff" for char in value)
+        return isinstance(value, str) and any(0x0600 <= ord(char) <= 0x06ff for char in value)
 
     title_text = str(data.get("module") or data.get("assessment_type") or "CodyEgy report")
     title = esc(title_text)
