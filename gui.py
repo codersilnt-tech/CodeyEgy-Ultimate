@@ -224,7 +224,7 @@ class CodyEgyWindow(QMainWindow):
         if not data.get("findings"):
             lines.append("No findings from the checks performed.")
         lines += ["LIMITATIONS"] + ["• " + x for x in data.get("limitations", [])]
-        self.scan_output.setPlainText("\\n".join(lines))
+        self.scan_output.setPlainText("\n".join(lines))
         self.refresh_reports()
 
     def run_osint(self):
