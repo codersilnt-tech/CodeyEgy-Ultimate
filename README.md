@@ -234,6 +234,14 @@ codyegy authz-matrix matrix.json --authorized
 
 The matrix performs bounded GET requests only, checks the exact allowlisted hostname, does not retain response bodies, and never writes session values to reports. Use client-owned test accounts and synthetic data. A status mismatch is a review lead, not proof of an authorization flaw. It does not test POST/PUT/DELETE, login, logout, session rotation, or CSRF.
 
+For a narrow, non-destructive input review, specify parameter names explicitly:
+
+```bash
+codyegy input-canary https://example.com/search --scope-file scope.txt --param q --param category --authorized
+```
+
+This sends only an inert reflection marker and a single-quote syntax canary through GET parameters. It does not execute JavaScript or SQL, submit forms, or extract data. Reflection and database error signatures are reported as review leads, not confirmed XSS or SQL injection.
+
 Combine outputs from the same target into one client report, then export that combined JSON to HTML or PDF:
 
 ```bash
