@@ -21,6 +21,7 @@ android = ["androguard>=4.1.3,<5"]
 
 [project.scripts]
 codyegy = "codyegy.cli:main"
+codyegy-api-spec = "codyegy.api_spec:main"
 
 [tool.setuptools]
 packages = ["codyegy"]
