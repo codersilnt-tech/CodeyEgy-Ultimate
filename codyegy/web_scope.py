@@ -47,7 +47,7 @@ def validate_target(url: str, scope: dict) -> tuple[str, str]:
         raise ValueError("Invalid target port.") from exc
     expected_port = 443 if parsed.scheme == "https" else 80
     if port not in (None, expected_port):
-        raise PermissionError("The URL scheme must use its standard port (HTTP 80 or HTTPS 443)."
+        raise PermissionError("The URL scheme must use its standard port (HTTP 80 or HTTPS 443).")
     if host not in scope.get("allowed_hosts", []):
         raise PermissionError(f"Target {host} is not explicitly listed in the assessment scope.")
     return host, urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", parsed.query, ""))
