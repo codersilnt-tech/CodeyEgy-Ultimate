@@ -103,6 +103,9 @@ def main():
     input_probe.add_argument("--scope-file", required=True)
     input_probe.add_argument("--param", action="append", required=True, help="Explicit query parameter name; repeat up to 10 times")
     input_probe.add_argument("--authorized", action="store_true")
+    session = sub.add_parser("session-audit", help="Test login, session cookie rotation, protected access and logout invalidation")
+    session.add_argument("config_json", help="Local JSON config; credentials are read only from environment variables")
+    session.add_argument("--authorized", action="store_true")
     authz = sub.add_parser("authz-matrix", help="Run GET-only access-control checks with client test sessions")
     authz.add_argument("config_json", help="Local JSON config; session values must be environment variables")
     authz.add_argument("--authorized", action="store_true")
@@ -170,6 +173,14 @@ No face recognition, password testing, credential attacks, exploitation or data 
         data = probe_get_parameters(args.url, args.scope_file, args.param, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
         print("[+] Report:", save_report(data))
+        return
+    if args.command == "session-audit":
+        from .session_audit import run_session_audit
+        if not args.authorized:
+            parser.error("Session audit requires --authorized confirmation.")
+        data = run_session_audit(args.config_json, authorized=True)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        print("\\n[+] Report:", save_report(data))
         return
     if args.command == "authz-matrix":
         from .authz_matrix import run_authorization_matrix
