@@ -1,7 +1,6 @@
 """Low-impact, exact-scope web configuration assessment."""
 from __future__ import annotations
 
-import re
 import ssl
 import urllib.error
 import urllib.request
@@ -95,14 +94,19 @@ def audit_web_target(url: str, scope_file: str, *, authorized: bool = False,
             body = response.read(max_bytes)
             header_items = list(response.headers.items())
             headers = {key.lower(): value for key, value in header_items}
-            set_cookies = response.headers.get_all("Set-Cookie", [])
+            set_cookies = (response.headers.get_all("Set-Cookie", [])
+                           if hasattr(response.headers, "get_all") else
+                           [value for key, value in header_items if key.lower() == "set-cookie"])
             response_data = {"status": response.status, "final_url": response.geturl(),
                              "content_type": headers.get("content-type", ""),
                              "sampled_bytes": len(body), "headers": headers}
     except urllib.error.HTTPError as exc:
         header_items = list(exc.headers.items()) if exc.headers else []
         headers = {key.lower(): value for key, value in header_items}
-        set_cookies = exc.headers.get_all("Set-Cookie", []) if exc.headers else []
+        set_cookies = ((exc.headers.get_all("Set-Cookie", [])
+                        if hasattr(exc.headers, "get_all") else
+                        [value for key, value in header_items if key.lower() == "set-cookie"])
+                       if exc.headers else [])
         response_data = {"status": exc.code, "final_url": exc.geturl(),
                          "content_type": headers.get("content-type", ""),
                          "sampled_bytes": 0, "headers": headers}
