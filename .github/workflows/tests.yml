@@ -48,7 +48,7 @@ jobs:
 
           app = QApplication([])
           window = CodyEgyWindow()
-          assert window.tabs.count() == 3
+          assert window.tabs.count() == 4
           assert "CodyEgy" in window.windowTitle()
           window.close()
           print("CodyEgy Linux desktop window smoke test passed.")
