@@ -76,7 +76,9 @@ def run_authorization_matrix(config_path: str | Path, *, authorized: bool = Fals
         route_path = route.get("path")
         if not isinstance(route_path, str) or not route_path.startswith("/") or route_path.startswith("//"):
             raise ValueError("Each route path must be an absolute same-origin path beginning with one slash.")
-        target = urljoin(validated_base.rstrip("/") + "/", route_path.lstrip("/"))
+        base_parts = urlsplit(validated_base)
+        origin = f"{base_parts.scheme}://{base_parts.netloc}"
+        target = urljoin(origin + "/", route_path.lstrip("/"))
         parsed = urlsplit(target)
         if (parsed.hostname or "").lower().rstrip(".") != host or parsed.scheme not in {"http", "https"}:
             raise PermissionError("Authorization matrix route escaped the exact authorized host.")
