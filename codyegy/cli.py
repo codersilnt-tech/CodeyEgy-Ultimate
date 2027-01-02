@@ -143,7 +143,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
                                 max_pages=args.max_pages, max_depth=args.max_depth,
                                 delay=args.delay)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     if args.command == "web-audit":
         from .web_assessment import audit_web_target
@@ -177,7 +177,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
             parser.error("Authorization matrix requires --authorized confirmation.")
         data = run_authorization_matrix(args.config_json, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     if args.command == "web-review":
         from pathlib import Path
@@ -186,7 +186,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
         api_data = json.loads(Path(args.api_json).read_text(encoding="utf-8")) if args.api_json else None
         data = review_web_inventory(crawl_data, api_data)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     if args.command == "report-combine":
         from .report_bundle import combine_assessment_files
