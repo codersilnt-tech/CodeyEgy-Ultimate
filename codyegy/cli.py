@@ -223,7 +223,7 @@ No face recognition, password testing, credential attacks, exploitation or data 
             parser.error("Object-access audit requires --authorized confirmation.")
         data = run_object_access_audit(args.config_json, authorized=True)
         print(json.dumps(data, indent=2, ensure_ascii=False))
-        print("\\n[+] Report:", save_report(data))
+        print("\n[+] Report:", save_report(data))
         return
     if args.command == "web-review":
         from pathlib import Path
