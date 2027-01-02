@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import deque
 from html.parser import HTMLParser
+import re
 import ssl
 import time
 import urllib.error
